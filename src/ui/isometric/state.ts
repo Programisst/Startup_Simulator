@@ -1,7 +1,7 @@
-export type IsometricOfficeId = 'home' | 'coworking' | 'smallOffice';
+export type IsometricOfficeId = 'home' | 'coworking' | 'smallOffice' | 'office';
 
 export function sceneForOffice(id: string): 'apartment' | IsometricOfficeId {
-  return id === 'home' || id === 'coworking' || id === 'smallOffice' ? id : 'apartment';
+  return id === 'home' || id === 'coworking' || id === 'smallOffice' || id === 'office' ? id : 'apartment';
 }
 
 export function peopleForScene<T extends { seat: number }>(team: { office: { seats: number }; people: T[] }, capacity = team.office.seats): Map<number, T> {

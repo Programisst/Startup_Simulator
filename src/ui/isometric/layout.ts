@@ -1,5 +1,6 @@
 import homeArt from './founder-home-art.json';
 import coworkingArt from './coworking-art.json';
+import largeOfficeArt from './large-office-art.json';
 import smallOfficeArt from './small-office-art.json';
 import type { Point, RoomArt } from './raster';
 import type { IsometricOfficeId } from './state';
@@ -47,5 +48,13 @@ export const officeLayouts: Record<IsometricOfficeId, OfficeLayout> = {
     coffee: smallOfficeArt.coffee,
     rest: smallOfficeArt.rest,
     breakPoints: smallOfficeArt.breakPoints,
+  },
+  office: {
+    art: largeOfficeArt,
+    loadAtlas: () => import('./large-office-art.png?inline'),
+    spawn: largeOfficeArt.spawn,
+    coffee: largeOfficeArt.coffee,
+    rest: largeOfficeArt.rest,
+    breakPoints: largeOfficeArt.breakPoints,
   },
 };

@@ -107,7 +107,8 @@ export async function createRoom(canvas: HTMLCanvasElement, screenDetails: HTMLC
   const chair = source.getImageData(width, 0, CHAIR_EDGE.width, CHAIR_EDGE.height);
   const chairDepth = readDepth(source.getImageData(width, height, CHAIR_EDGE.width, CHAIR_EDGE.height));
   const ctx = canvas.getContext('2d', { alpha: transparent })!;
-  const detailScale = 4;
+  // Keep the larger floors within the canvas size supported on mobile.
+  const detailScale = Math.min(4, Math.floor(4096 / Math.max(width, height)));
   screenDetails.width = width * detailScale;
   screenDetails.height = height * detailScale;
   const detail = screenDetails.getContext('2d')!;

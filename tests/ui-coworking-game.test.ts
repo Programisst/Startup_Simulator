@@ -3,7 +3,7 @@ import { officeLayouts } from '../src/ui/isometric/layout';
 import { monitorPoint, type Point } from '../src/ui/isometric/raster';
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
-import { sceneTeam, type Employee } from '../src/core';
+import { applyCommand, sceneTeam, type Employee } from '../src/core';
 import { newGame } from './helpers';
 import { sceneForOffice, peopleForScene } from '../src/ui/isometric/state';
 
@@ -21,7 +21,7 @@ describe('коворкинг в настоящей партии', () => {
     expect(sceneForOffice('home')).toBe('home');
     expect(sceneForOffice('coworking')).toBe('coworking');
     expect(sceneForOffice('smallOffice')).toBe('smallOffice');
-    expect(sceneForOffice('office')).toBe('apartment');
+    expect(sceneForOffice('office')).toBe('office');
     expect(sceneForOffice('floor')).toBe('apartment');
   });
   it('в квартире сохраняет игровой состав, а на сцене оставляет только основателя', () => {
@@ -98,6 +98,70 @@ describe('небольшой офис в настоящей партии', () =>
       expectClearRoute(entry, to);
       expectClearRoute(to, entry);
     });
+  });
+});
+
+describe('большой офис в настоящей партии', () => {
+  it('после переезда открывает большой офис и добавляет существующую новость', () => {
+    const state = { ...newGame(), office: 'smallOffice', cash: 100_000 };
+    const result = applyCommand(state, { type: 'moveOffice' }, content);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(sceneForOffice(result.state.office!)).toBe('office');
+    expect(result.state.news?.at(-1)).toMatchObject({ id: 'office', kind: 'office' });
+  });
+
+  it('оставляет на плане 30 отдельных мест и компьютер основателя', () => {
+    const { art } = officeLayouts.office;
+    const seats = content.config.offices.find(tier => tier.id === 'office')!.seats;
+    expect(art.desks).toHaveLength(seats + 1);
+    expect(new Set(art.desks.map(point => point.join(','))).size).toBe(31);
+    for (let i = 0; i <= seats; i++) {
+      const p = monitorPoint(art, i);
+      expect(p.x, 'монитор ' + i).toBeGreaterThan(16);
+      expect(p.x, 'монитор ' + i).toBeLessThan(art.width - 16);
+      expect(p.y, 'монитор ' + i).toBeGreaterThan(15);
+      expect(p.y, 'монитор ' + i).toBeLessThan(art.height - 15);
+    }
+  });
+
+  it('из коридора есть свободные проходы к креслам, кухне и зоне отдыха', () => {
+    const { art, spawn, coffee, rest, breakPoints } = officeLayouts.office;
+    const navigation = new OfficeNavigation(art);
+    const entries = art.desks.map((_, index) => navigation.entryPoint(index));
+    for (const point of [...entries, coffee.target, rest.target, ...breakPoints]) {
+      expect(navigation.canWalk(point), JSON.stringify(point)).toBe(true);
+      expect(navigation.route(spawn, point).at(-1), JSON.stringify(point)).toEqual(point);
+    }
+    for (const [seat, point] of breakPoints.entries()) {
+      const entry = entries[seat]!;
+      const route = navigation.route(entry, point);
+      expect(route.at(-1)).toEqual(point);
+      for (const [index, end] of route.entries()) {
+        const start = route[index - 1] ?? entry;
+        const length = Math.ceil(Math.hypot(end.x - start.x, end.y - start.y));
+        for (let step = 0; step < length; step++) {
+          const x = start.x + (end.x - start.x) * step / length;
+          const y = start.y + (end.y - start.y) * step / length;
+          if (!navigation.canWalk({ x, y })) throw new Error('Путь от места ' + seat + ' пересекает мебель у ' + x + ', ' + y);
+        }
+      }
+    }
+  });
+
+  it('увольнение освобождает прежнее место и сохраняет рассадку во всех трёх комнатах', () => {
+    const employees = Array.from({ length: 30 }, (_, i) => employee(i + 1, i));
+    const initial = newGame();
+    const game = { ...initial, office: 'office', cash: 100_000, team: { ...initial.team!, employees } };
+    const result = applyCommand(game, { type: 'fire', employeeId: 19 }, content);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const view = sceneTeam(result.state, content);
+    const seats = peopleForScene(view, officeLayouts.office.art.desks.length - 1);
+    expect(view.freeSeats).toEqual([18]);
+    expect([...seats].map(([seat, occupant]) => [seat, occupant.id])).toEqual(
+      employees.filter(e => e.id !== 19).map(e => [e.seat, e.id]),
+    );
   });
 });
 
