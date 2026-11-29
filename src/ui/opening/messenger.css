@@ -27,9 +27,8 @@
 }
 .ms-chats-title {
   padding: 0 8px 10px;
-  font: 800 15px/1 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font: 500 15px/1.2 var(--font-game);
+
 }
 .ms-chat {
   display: grid;
@@ -74,7 +73,7 @@
   width: 38px;
   height: 38px;
   background: #cfdbe6;
-  font: 800 16px/1 'SF Mono', ui-monospace, Menlo, monospace;
+  font: 500 16px/1 var(--font-game);
 }
 
 /* Переписка */
@@ -96,7 +95,7 @@
   font-size: 16px;
 }
 .ms-head span {
-  font: 600 12px/1 'SF Mono', ui-monospace, Menlo, monospace;
+  font: 500 12px/1.3 system-ui, sans-serif;
   color: #2f8f52;
 }
 .ms-head span.typing {
@@ -200,7 +199,7 @@
   border-radius: 4px;
   background: var(--sun);
   color: var(--ink);
-  font: 700 13.5px/1 'SF Mono', ui-monospace, Menlo, monospace;
+  font: 500 14px/1.3 var(--font-game);
   cursor: pointer;
   box-shadow:
     inset 0 0 0 2px var(--ink),
