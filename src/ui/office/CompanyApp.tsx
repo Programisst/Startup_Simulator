@@ -61,7 +61,7 @@ export function CompanyApp() {
         <GoalCard variant="app" />
       </nav>
       <TopBar timeControls={false} />
-      <main className="content">
+      <main key={tab} className="content">
         {lastError && <p className="error">{t(`errors.${lastError}`)}</p>}
         {tab === 'overview' && <Overview />}
         {tab === 'product' && <Product />}

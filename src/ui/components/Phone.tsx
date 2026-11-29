@@ -31,6 +31,9 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   const [buzz, setBuzz] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const count = useRef(0);
+  const replyTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(replyTimer.current), [step]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setAwake(true), WAKE_MS);
@@ -81,10 +84,13 @@ export function Phone({ step }: { step: TutorialStep | null }) {
 
   const answer = (key: string, end: boolean) => {
     setPhone((s) => phoneAnswer(s, key));
-    window.setTimeout(() => {
+    window.clearTimeout(replyTimer.current);
+    if (end) {
+      endTutorial();
       setPhone(phoneClose);
-      if (end) endTutorial();
-    }, AWAY_MS);
+      return;
+    }
+    replyTimer.current = window.setTimeout(() => setPhone(phoneClose), AWAY_MS);
   };
 
   const textOf = (m: PhoneMsg) => (m.from === 'me' ? t(m.key) : t(`coach.${m.step}`, m.params));

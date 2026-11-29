@@ -110,7 +110,7 @@
   line-height: 1.1;
 }
 .ph-head span {
-  font: 600 11px/1 'SF Mono', ui-monospace, Menlo, monospace;
+  font: 500 12px/1.2 system-ui, sans-serif;
   color: #2f8f52;
 }
 .ph-head span.typing {
@@ -158,9 +158,8 @@
   padding: 3px 8px 2px;
   border-radius: 3px;
   background: rgba(38, 50, 74, 0.08);
-  font: 700 10px/1.2 'SF Mono', ui-monospace, Menlo, monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 500 11px/1.3 var(--font-game);
+
   color: var(--ink-soft);
 }
 .ph-msg {
@@ -254,7 +253,7 @@
   border-radius: 4px;
   background: var(--sun);
   color: var(--ink);
-  font: 700 12.5px/1 'SF Mono', ui-monospace, Menlo, monospace;
+  font: 500 13px/1.25 var(--font-game);
   cursor: pointer;
   box-shadow:
     inset 0 0 0 2px var(--ink),
@@ -344,7 +343,7 @@
   border-radius: 11px;
   background: var(--brick);
   color: #fff;
-  font: 800 12px/1 'SF Mono', ui-monospace, Menlo, monospace;
+  font: 500 12px/1 var(--font-game);
   box-shadow: 0 0 0 2px var(--ink);
 }
 /* Есть непрочитанное — значок подпрыгивает и жужжит, пока не откроешь. */
@@ -443,4 +442,9 @@
   .ph-icon.ring {
     animation: none;
   }
+}
+
+@media (pointer: coarse) {
+  .ph-x { width: 44px; height: 44px; }
+  .ph-chip { min-height: 44px; }
 }
