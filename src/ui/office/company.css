@@ -424,3 +424,15 @@
 .company-app .goal-bar { height: 6px; border-radius: 0; background: var(--wood-lo); }
 .company-app .goal-bar i { border-radius: 0; background: var(--lamp); }
 .company-app .end-cause { background: #fff8e6; }
+
+/* Узкая программа: разделы остаются под рукой, а содержимое занимает всю ширину. */
+@container (max-width: 760px) {
+  .company-app { grid-template: 'title' 32px 'side' auto 'top' auto 'main' minmax(0, 1fr) / minmax(0, 1fr); }
+  .company-app .sidebar { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 6px; gap: 4px; box-shadow: inset 0 -3px 0 var(--wood-lo); }
+  .company-app .sidebar button { flex: none; min-height: 44px; padding: 6px 10px; white-space: nowrap; }
+  .company-app .ca-side-label, .company-app .ca-fill, .company-app .goal-app { display: none; }
+  .company-app .topbar { padding: 10px 12px; }
+  .company-app .content { min-width: 0; padding: 12px 12px 24px; }
+  .company-app .two { grid-template-columns: minmax(0, 1fr); }
+  .company-app .ca-title { padding: 0 48px; overflow: hidden; white-space: nowrap; }
+}

@@ -126,6 +126,7 @@ export function Laptop({ minutes, weekday, origin, closing, onClosed, company, o
   const deviceRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
   const [screenHeight, setScreenHeight] = useState(SCREEN_H);
+  const [screenWidth, setScreenWidth] = useState(SCREEN_W);
   const [entered, setEntered] = useState(false);
 
   useEffect(() => () => actions.dispose(), [actions]);
@@ -175,15 +176,16 @@ export function Laptop({ minutes, weekday, origin, closing, onClosed, company, o
     const el = screenRef.current;
     if (!el) return;
     const update = () => {
-      const nextScale = el.clientWidth / SCREEN_W;
+      const nextScale = fullscreen ? 1 : el.clientWidth / SCREEN_W;
       setScale(nextScale);
+      setScreenWidth(fullscreen ? el.clientWidth : SCREEN_W);
       if (fullscreen && nextScale > 0) setScreenHeight(el.clientHeight / nextScale);
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [fullscreen]);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => requestAnimationFrame(() => setEntered(true)));
@@ -224,9 +226,16 @@ export function Laptop({ minutes, weekday, origin, closing, onClosed, company, o
   const fromY = origin.y - window.innerHeight / 2;
   const menu = t(s.app === 'browser' ? 'laptop.os.menuBrowser' : 'laptop.os.menuEditor', { returnObjects: true }) as string[];
   const desktop = t('laptop.os.desktop', { returnObjects: true }) as DesktopItem[];
-  const fullBox = { left: 0, top: MENU_H, width: SCREEN_W, height: Math.max(180, screenHeight - MENU_H - DOCK_H - 22) };
-  const editorWin = fullscreen && s.zoomed.editor ? { style: fullBox, height: fullBox.height } : windowStyle(s, 'editor');
-  const browserWin = fullscreen && s.zoomed.browser ? { style: fullBox, height: fullBox.height } : windowStyle(s, 'browser');
+  const fullBox = { left: 0, top: MENU_H, width: screenWidth, height: Math.max(180, screenHeight - MENU_H - DOCK_H - 22) };
+  const fittedWindow = (app: AppId) => {
+    if (!fullscreen) return windowStyle(s, app);
+    const inset = s.zoomed[app] ? 0 : Math.min(24, screenWidth * 0.03);
+    const box = { left: inset, top: fullBox.top + inset, width: fullBox.width - inset * 2, height: fullBox.height - inset * 2 };
+    return { style: box, height: box.height };
+  };
+  const editorWin = fittedWindow('editor');
+  const browserWin = fittedWindow('browser');
+  const dockWidth = fullscreen ? Math.min(DOCK_W, screenWidth - 12) : DOCK_W;
 
   return (
     <div className={`lp-overlay desk${fullscreen ? ' fullscreen' : ''}${open ? ' open' : ''}`}>
@@ -235,7 +244,7 @@ export function Laptop({ minutes, weekday, origin, closing, onClosed, company, o
         <div className="lp-bezel">
           <i className="lp-camera" />
           <div ref={screenRef} className={`lp-screen${open ? ' on' : ''}${s.manual ? ' manual' : ''}`} onPointerDown={takeOver}>
-            <div className="lp-canvas" style={{ width: SCREEN_W, height: fullscreen ? screenHeight : SCREEN_H, transform: `scale(${scale})` }}>
+            <div className="lp-canvas" style={{ width: screenWidth, height: fullscreen ? screenHeight : SCREEN_H, transform: `scale(${scale})` }}>
               <div className="os-desktop" onClick={() => actions.selectDesktop(null)}>
                 <Landscape variant="dusk" id="desk" />
               </div>
@@ -300,7 +309,7 @@ export function Laptop({ minutes, weekday, origin, closing, onClosed, company, o
                 </div>
               )}
 
-              <div className="os-dock" style={{ left: DOCK_X, top: fullscreen ? screenHeight - DOCK_H - 8 : DOCK_Y, width: DOCK_W, height: DOCK_H }}>
+              <div className="os-dock" style={{ left: fullscreen ? (screenWidth - dockWidth) / 2 : DOCK_X, top: fullscreen ? screenHeight - DOCK_H - 8 : DOCK_Y, width: dockWidth, height: DOCK_H }}>
                 {DOCK_ITEMS.map((item) => (
                   <button
                     key={item}
