@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { money } from '../format';
 import { FriendAvatar as Avatar } from './Avatar';
-import { quickReplies, type ChatState, type Line } from './chat';
+import { asksForHelp, quickReplies, type ChatState, type Line } from './chat';
 import { lastAnswers, rememberAnswer, type Typed } from './quick';
 import './messenger.css';
 
@@ -87,7 +87,8 @@ export function Messenger({ chat, onReply, onChoose, onSettled }: Props) {
 
   const send = () => {
     if (!canType || !draft.trim()) return;
-    if (import.meta.env.DEV) rememberAnswer(chat.stage as Typed, draft.trim());
+    // Для разработчиков запоминается ответ, а не просьба о совете.
+    if (import.meta.env.DEV && !asksForHelp(draft.trim())) rememberAnswer(chat.stage as Typed, draft.trim());
     onReply(draft);
     setDraft('');
   };
@@ -146,7 +147,7 @@ export function Messenger({ chat, onReply, onChoose, onSettled }: Props) {
 
         <div className={`ms-quick${options.length ? ' shown' : ''}`}>
           {options.map((o, i) => (
-            <button key={o.id} type="button" className={o.text !== undefined ? 'ms-chip idea' : 'ms-chip'} data-chip={o.id} style={{ animationDelay: `${i * 60}ms` }} onClick={() => onChoose(o.id)}>
+            <button key={o.id} type="button" className={o.text !== undefined && o.text.length > 40 ? 'ms-chip idea' : 'ms-chip'} data-chip={o.id} style={{ animationDelay: `${i * 60}ms` }} onClick={() => onChoose(o.id)}>
               {o.text ?? t(o.key, fmt(o.params))}
             </button>
           ))}

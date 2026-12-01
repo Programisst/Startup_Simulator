@@ -81,9 +81,29 @@ export async function aiTalk(request: AiTalkRequest): Promise<{ reply: string; o
 /** Сколько ждать живую реплику друга: дольше — друг говорит заготовку, переписка не замирает. */
 const FRIEND_TIMEOUT_MS = 8000;
 
+/** Ответ друга: реплика и варианты ответа кнопками. */
+export interface FriendAnswer {
+  reply: string;
+  options: string[];
+}
+
+/** Варианты ответа от нейросети: строки, без пустых и повторов, не больше трёх, короткие. Названия — ещё короче и без кавычек. */
+export function cleanOptions(raw: unknown, ask: AiFriendRequest['ask']): string[] {
+  if (!Array.isArray(raw)) return [];
+  const max = ask === 'name' ? 40 : 140;
+  const out: string[] = [];
+  for (const item of raw) {
+    const option = text(item, 400).replace(ask === 'name' ? /["«»“”']/g : /^$/, '');
+    if (!option || option.length > max || out.some((o) => o.toLowerCase() === option.toLowerCase())) continue;
+    out.push(option);
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
 /** Живая реплика старого друга в переписке. Пустой или неудачный ответ — null: игра берёт заготовку. */
-export async function aiFriend(request: AiFriendRequest): Promise<string | null> {
+export async function aiFriend(request: AiFriendRequest): Promise<FriendAnswer | null> {
   const raw = await call<AiFriendResponse>(AI_ROUTES.friend, request, FRIEND_TIMEOUT_MS);
   const reply = text(raw?.reply, 400);
-  return reply || null;
+  return reply ? { reply, options: cleanOptions(raw?.options, request.ask) } : null;
 }

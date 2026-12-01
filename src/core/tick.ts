@@ -32,6 +32,7 @@ import { officeOf } from './office';
 import { opsCostPerMonth, stepOps } from './ops';
 import { stepThreats, threatPressure } from './threats';
 import { completeRequest } from './roadmap';
+import { stepFounderDay } from './founderDay';
 import { freeInflowCapPerDay, growthBoost } from './growth';
 import { nextInt, nextRange, type RngState } from './rng';
 import { marketingBoost, payrollPerMonth, sloppyDevelopers, stepTeam, teamOf, teamWorkPerDay } from './team';
@@ -185,6 +186,8 @@ export function tick(state: GameState, content: GameContent): GameState {
 
   // 2. Пользователи
   const m = s.market;
+  // Страница со списком ожидания: до запуска её находят так же, как продукт, и часть людей подписывается.
+  if (!s.launched) stepFounderDay(s, content, organicPerDay(m, s.users, s.reputation) * cfg.pace.acquisition);
   const over = overload(s.users, s.capacity);
   const b: DayBreakdown = {
     paid: 0,

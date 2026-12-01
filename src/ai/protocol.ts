@@ -76,9 +76,18 @@ export interface AiFriendRequest {
   history: { from: 'player' | 'friend'; text: string }[];
   /** Новое сообщение игрока */
   message: string;
+  /**
+   * О чём друг сейчас спросит или уже спрашивает: тогда он предлагает варианты ответа кнопками.
+   * audience — кто будет платить и почему им неудобно; name — как назвать компанию.
+   */
+  ask?: 'audience' | 'name';
+  /** react — друг откликается на слова игрока; help — игрок просит совета, друг советует и не идёт дальше */
+  mode?: 'react' | 'help';
 }
 
 /** Сырой ответ: игра сама проверяет его, прежде чем показать. */
 export interface AiFriendResponse {
   reply: string;
+  /** Варианты ответа на вопрос ask — короткие, от лица основателя */
+  options?: string[];
 }
