@@ -110,3 +110,45 @@ export function resultsFor(
   const fill = (s: string) => s.replaceAll('{q}', q);
   return templates.map((r) => ({ site: fill(r.site), url: fill(r.url), title: fill(r.title), text: fill(r.text) }));
 }
+
+export interface ProjectMatch {
+  /** Номер файла в проекте */
+  file: number;
+  /** Номер строки с нуля и её текст */
+  line: number;
+  text: string;
+}
+
+/** Поиск по проекту: строки всех файлов, в которых встречается запрос (без учёта регистра). */
+export function searchProject(texts: string[], query: string, limit = 40): ProjectMatch[] {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const found: ProjectMatch[] = [];
+  texts.forEach((text, file) => {
+    text.split('\n').forEach((line, index) => {
+      if (found.length < limit && line.toLowerCase().includes(q)) found.push({ file, line: index, text: line.trim() });
+    });
+  });
+  return found;
+}
+
+/** Структура файла: функции, константы и типы верхнего уровня — имя и строка. */
+export function outlineOf(text: string): { name: string; line: number }[] {
+  const out: { name: string; line: number }[] = [];
+  text.split('\n').forEach((line, index) => {
+    const m = /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|const|class|interface|type)\s+([A-Za-z_$][\w$]*)/.exec(line);
+    if (m) out.push({ name: m[1]!, line: index });
+  });
+  return out;
+}
+
+/** Файлы, имя которых подходит под набранное: по порядку букв, как в настоящем редакторе. */
+export function matchFiles(names: string[], query: string): number[] {
+  const q = query.trim().toLowerCase();
+  const fits = (name: string) => {
+    let at = 0;
+    for (const ch of name.toLowerCase()) if (ch === q[at]) at++;
+    return at >= q.length;
+  };
+  return names.map((name, i) => ({ name, i })).filter(({ name }) => fits(name)).map(({ i }) => i);
+}

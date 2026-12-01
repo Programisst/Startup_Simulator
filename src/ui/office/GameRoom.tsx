@@ -3,7 +3,7 @@
 import { Component, lazy, Suspense, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { content } from '../../content';
-import { milestoneView, roomView } from '../../core';
+import { milestoneView, roomView, typedTodayOf, type GameState } from '../../core';
 import { sceneForOffice } from '../isometric/state';
 import type { RoomLink } from '../apartment/link';
 import { money, num } from '../format';
@@ -25,6 +25,22 @@ const TYPED_BATCH = 3;
  * поэтому нажатие весит больше: прибавка от набора зависит от того, как игрок печатает, а не от скорости игры.
  */
 export const typedWeight = (speed: number): number => Math.max(1, speed);
+
+/**
+ * Дневная норма набора уже сделана, а игрок печатает дальше: столько нажатий заканчивают день.
+ * Так набором можно работать быстрее любой скорости игры — и он никогда не упирается в «предел».
+ */
+export const KEYS_TO_END_DAY = 15;
+
+/**
+ * Очередное нажатие в редакторе: сколько нажатий «сверх нормы» накопилось и пора ли заканчивать день.
+ * Сверх нормы считается только при настоящей работе: партия идёт, есть задача, игра не ждёт ответа на событие.
+ */
+export function overtimeAfterKey(overtime: number, game: GameState | null): { overtime: number; endDay: boolean } {
+  const full = !!game && game.status === 'running' && game.pendingEvent === null && !game.resting && game.tasks.length > 0 && typedTodayOf(game) >= content.config.founder.typeBonusCap;
+  if (!full) return { overtime: 0, endDay: false };
+  return overtime + 1 >= KEYS_TO_END_DAY ? { overtime: 0, endDay: true } : { overtime: overtime + 1, endDay: false };
+}
 
 /** Какой раздел «Компании» открывает значок нижней панели компьютера. */
 const DOCK_SCREENS: Record<string, ScreenId> = {
@@ -71,6 +87,7 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
   const setScreen = useStore((s) => s.setScreen);
   // Набранные знаки копятся и уходят в расчёт пачками, чтобы игра не пересчитывалась на каждую клавишу.
   const typed = useRef(0);
+  const overtime = useRef(0);
   const view = roomView(game, content);
   const scene = sceneForOffice(view.team.office.id);
 
@@ -131,6 +148,10 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
         dispatch({ type: 'typeCode', chars: typed.current });
         typed.current = 0;
       }
+      // Норма дня напечатана — следующие нажатия заканчивают день. Пока игра ждёт ответа на событие, день не идёт.
+      const after = overtimeAfterKey(overtime.current, useStore.getState().game);
+      overtime.current = after.overtime;
+      if (after.endDay) stepDay();
     },
     onDockApp: (item) => {
       const target = DOCK_SCREENS[item];
@@ -139,7 +160,7 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
     // Плашка в редакторе: игрок видит, как его набор двигает задачу прямо сейчас.
     focusText: view.task
       ? t(view.founder.typedBoost >= view.founder.typedCap ? 'founderCare.typingMax' : 'founderCare.typing', { pct: num(view.task.progress * 100), boost: num(view.founder.typedBoost * 100) })
-      : t(view.founder.typingStartsPolish ? 'founderCare.typingPolish' : 'founderCare.typingIdle'),
+      : t(view.founder.typingStarts?.kind === 'feature' ? 'founderCare.typingStart' : view.founder.typingStarts ? 'founderCare.typingPolish' : 'founderCare.typingIdle'),
     onComputer: setComputerOpen,
     pointAtDesk: step === 'goToComputer' || step === 'backToComputer' || step === 'openMarketing' || step === 'openFinance',
     // Команда для сцены: кто на каком месте, занят ли, в каком настроении. Как это нарисовать, решает напарник.

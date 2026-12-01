@@ -17,6 +17,8 @@ const WAKE_MS = 2400;
 const TYPING_MS = 1100;
 /** Ответил — пауза, чтобы увидеть свой ответ, и телефон уезжает. */
 const AWAY_MS = 700;
+/** Столько сообщение точно остаётся на экране, прежде чем телефон сможет убраться сам. */
+export const READ_MS = 2500;
 /** Телефон выезжает ~0,6 с — жужжит уже после. */
 const BUZZ_DELAY_MS = 620;
 
@@ -24,6 +26,7 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   const { t } = useTranslation();
   const game = useStore((s) => s.game);
   const endTutorial = useStore((s) => s.endTutorial);
+  const computerOpen = useStore((s) => s.computerOpen);
   const [phone, setPhone] = useState(phoneStart);
   const [awake, setAwake] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -74,6 +77,28 @@ export function Phone({ step }: { step: TutorialStep | null }) {
     const id = window.setTimeout(() => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }), 340);
     return () => window.clearTimeout(id);
   }, [phone.msgs.length, typing, phone.open]);
+
+  // За компьютером открытый телефон закрывает меню, очередь и плашку набора. Как только игрок берётся за дело
+  // (нажал клавишу или щёлкнул мимо телефона), телефон убирается в значок; новое сообщение позовёт цифрой.
+  // Сообщению даётся время, чтобы его успели прочитать.
+  const lastShownAt = useRef(0);
+  useEffect(() => {
+    lastShownAt.current = Date.now();
+  }, [friendCount, phone.open]);
+  useEffect(() => {
+    if (!computerOpen || !phone.open) return;
+    const tuck = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.ph-wrap')) return;
+      if (Date.now() - lastShownAt.current < READ_MS) return;
+      setPhone(phoneClose);
+    };
+    window.addEventListener('keydown', tuck);
+    window.addEventListener('pointerdown', tuck);
+    return () => {
+      window.removeEventListener('keydown', tuck);
+      window.removeEventListener('pointerdown', tuck);
+    };
+  }, [computerOpen, phone.open]);
 
   if (!game) return null;
 

@@ -79,8 +79,8 @@ describe('набор кода двигает задачу', () => {
     expect(tick(typed, quiet).doneFeatures).toContain('core');
   });
 
-  it('задач нет, а продукт уже есть — набор не пропадает: основатель берётся улучшать продукт', () => {
-    const built: GameState = { ...newGame(), doneFeatures: ['core'], tasks: [] };
+  it('все функции готовы, очередь пуста — набор не пропадает: основатель берётся улучшать продукт', () => {
+    const built: GameState = { ...newGame(), doneFeatures: featuresOf(newGame(), content).map((d) => d.id), tasks: [] };
     expect(roomView(built, content).founder.typingStartsPolish).toBe(true);
     const typed = type(built, 15);
     expect(typed.tasks).toHaveLength(1);
@@ -102,13 +102,27 @@ describe('набор кода двигает задачу', () => {
     expect(without.polish).toBe(built.polish);
   });
 
-  it('пока основы продукта нет, улучшать нечего: без задачи, на отдыхе и после конца партии набор ничего не двигает', () => {
-    const idle = type(newGame(), 30);
-    expect(idle.tasks).toHaveLength(0);
-    expect(idle.typedToday ?? 0).toBe(0);
-    expect(roomView(newGame(), content).founder.typingStartsPolish).toBe(false);
-    const restingBuilt: GameState = { ...newGame(), doneFeatures: ['core'], resting: true };
-    expect(type(restingBuilt, 30).tasks).toHaveLength(0);
+  it('задач нет и основы ещё нет — набор сам берётся за основу: в «Продукт» идти не нужно', () => {
+    const fresh = newGame();
+    expect(roomView(fresh, content).founder.typingStarts).toEqual({ kind: 'feature', featureId: 'core' });
+    const typed = type(fresh, 15);
+    expect(typed.tasks).toEqual([{ kind: 'feature', featureId: 'core', progress: expect.any(Number) }]);
+    expect(progress(typed)).toBeGreaterThan(0);
+    expect(typed.typedToday).toBeCloseTo(0.5, 6);
+    expect(roomView(typed, content).founder.typingStarts).toBeNull();
+  });
+
+  it('основа готова, очередь пуста — набор берёт следующую несделанную функцию по списку', () => {
+    const built: GameState = { ...newGame(), doneFeatures: ['core'], tasks: [] };
+    const next = featuresOf(built, content).find((d) => d.id !== 'core')!;
+    expect(roomView(built, content).founder.typingStarts).toEqual({ kind: 'feature', featureId: next.id });
+    expect(type(built, 15).tasks[0]).toMatchObject({ kind: 'feature', featureId: next.id });
+  });
+
+  it('на отдыхе и после конца партии набор ничего не начинает и не двигает', () => {
+    const restingFresh: GameState = { ...newGame(), resting: true };
+    expect(roomView(restingFresh, content).founder.typingStarts).toBeNull();
+    expect(type(restingFresh, 30).tasks).toHaveLength(0);
     const resting: GameState = { ...working(), resting: true };
     expect(progress(type(resting, 30))).toBe(progress(resting));
     const over: GameState = { ...working(), status: 'bankrupt' };
@@ -132,7 +146,7 @@ describe('набор кода двигает задачу', () => {
 describe('плашка в редакторе кода', () => {
   it('все её тексты короткие: вместе с кнопкой не достают до значков нижней панели', () => {
     const texts = ui.founderCare as Record<string, string>;
-    for (const key of ['typing', 'typingMax', 'typingIdle', 'typingPolish']) {
+    for (const key of ['typing', 'typingMax', 'typingIdle', 'typingPolish', 'typingStart']) {
       const longest = texts[key]!.replace('{{pct}}', '100').replace('{{boost}}', '100');
       expect(longest.length, key).toBeLessThanOrEqual(28);
     }
