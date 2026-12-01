@@ -38,7 +38,8 @@ export const coffeeReady = (s: GameState): boolean => s.day >= (s.coffeeReadyDay
 
 /** Сколько работы над продуктом основатель делает сегодня (без команды и без спешки). */
 export function founderWorkPerDay(s: GameState, cfg: GameConfig): number {
-  if (s.resting) return 0;
+  // Отдыхает или занят делом дня — над продуктом не работает.
+  if (s.resting || s.founderDay?.day === s.day) return 0;
   const coffee = coffeeActive(s) ? cfg.founder.coffeeBoost : 1;
   const focus = 1 + cfg.founder.focusBonus * focusOf(s);
   return cfg.founderSkill * (1 - s.sideJobShare) * energyFactor(energyOf(s), cfg.founder) * coffee * focus;
