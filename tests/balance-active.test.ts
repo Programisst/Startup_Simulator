@@ -38,13 +38,16 @@ function play(strategy: Strategy, days: number): GameState[] {
 }
 
 describe('активный игрок', () => {
-  it('обычная сложность: побеждает заметно раньше осторожного, но не мгновенно', () => {
+  it('обычная сложность: осторожный выходит в прибыль раньше, активный вкладывает прибыль в рост — и оба не мгновенно', () => {
     const calm = runAll(carefulHirer, 'normal', GAMES_PER_TYPE);
     const bold = runAll(active, 'normal', GAMES_PER_TYPE);
-    expect(summarize(bold).won).toBeGreaterThanOrEqual(0.95);
-    expect(winDay(bold)).toBeLessThan(winDay(calm) * 0.8);
-    // Победа раньше года означала бы, что новые механики обесценили всю остальную игру.
-    expect(winDay(bold)).toBeGreaterThan(10 * 30);
+    // С потолком роста прибыль и рост — разные цели: кто нанимает и рекламируется, тот позже выходит в устойчивую прибыль.
+    expect(summarize(calm).won).toBeGreaterThanOrEqual(0.95);
+    expect(summarize(bold).won).toBeGreaterThanOrEqual(0.8);
+    expect(winDay(calm)).toBeLessThan(winDay(bold));
+    // Победа раньше полутора лет означала бы, что рост снова идёт сам собой.
+    expect(winDay(calm)).toBeGreaterThan(18 * 30);
+    expect(winDay(calm)).toBeLessThan(36 * 30);
   });
 
   it('сложная: риск с оглядкой спасает от банкротства чаще, чем осторожность', () => {
@@ -68,8 +71,25 @@ describe('активный игрок', () => {
       const reserve = median(results.map((r) => r.cash / r.months[r.months.length - 1]!.expenses));
       // В жизни частные софтверные компании тратят 91–101% дохода; в игре оставлено около 30% прибыли.
       expect(margin).toBeGreaterThan(0.15);
-      expect(margin).toBeLessThan(0.45);
+      // Компания поменьше платит службам меньшую долю дохода (первые $20 тыс. в месяц — без служб), поэтому верхняя граница шире.
+      expect(margin).toBeLessThan(0.5);
       expect(reserve).toBeLessThan(36);
+    }
+  });
+
+  it('рост как в жизни: после второго года доход растёт в разы за год, а не в десятки раз', () => {
+    for (const results of [sandbox(carefulHirer, 4 * 360), sandbox(active, 4 * 360)]) {
+      const at = (month: number) => median(results.map((r) => r.months[month - 1]!.revenue));
+      const third = at(36) / at(24);
+      const fourth = at(48) / at(36);
+      // Лучшие венчурные компании растут втрое-вдвое за год; обычные — на четверть.
+      expect(third).toBeGreaterThan(1.5);
+      expect(third).toBeLessThan(6);
+      expect(fourth).toBeGreaterThan(1.3);
+      expect(fourth).toBeLessThan(4);
+      // До $1 млн годового дохода ($83 тыс. в месяц) компании в жизни идут в среднем 2 года 9 месяцев.
+      expect(at(18)).toBeLessThan(150_000);
+      expect(at(36)).toBeGreaterThan(83_000);
     }
   });
 

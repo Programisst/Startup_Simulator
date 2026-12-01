@@ -32,6 +32,7 @@ import { officeOf } from './office';
 import { opsCostPerMonth, stepOps } from './ops';
 import { stepThreats, threatPressure } from './threats';
 import { completeRequest } from './roadmap';
+import { freeInflowCapPerDay, growthBoost } from './growth';
 import { nextInt, nextRange, type RngState } from './rng';
 import { marketingBoost, payrollPerMonth, sloppyDevelopers, stepTeam, teamOf, teamWorkPerDay } from './team';
 import type { DayBreakdown, GameContent, GameState, ModifierTarget, Task } from './types';
@@ -241,6 +242,15 @@ export function tick(state: GameState, content: GameContent): GameState {
     const contentDef = mk.channels.find((c) => c.kind === 'content');
     s.contentStock = contentStockAfterDay(s, mk, contentDef ? spendOf(contentDef.id) : 0);
     b.viral = viralPerDay(m, s.users, s.quality) * boost;
+    // Потолок роста: у выросшей компании бесплатный приток (нашли сами и пришли по совету) не может быть быстрее потолка.
+    // Маркетологи, акции, обновления, статьи и давление угроз меняют и сам приток, и потолок. Реклама потолком не ограничена.
+    const cap = freeInflowCapPerDay(s, content, growthBoost(s, content)) * noise.value;
+    const freeInflow = b.organic + b.viral;
+    if (freeInflow > cap) {
+      b.organic *= cap / freeInflow;
+      b.viral *= cap / freeInflow;
+      b.inflowCapped = true;
+    }
     b.newUsers = Math.min(b.paid + b.organic + b.viral, Math.max(0, m.marketSize - s.users));
 
     const churn = churnMonthly(m, s.quality, over, s.bugs) * modifierFactor(s, 'churn') * pressure.churn;
