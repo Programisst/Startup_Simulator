@@ -10,7 +10,7 @@ import { respondThreat } from './threats';
 import { beforePolish, checkRequest, dropRequest, takeRequest } from './roadmap';
 import { applyEffects } from './events';
 import { featuresOf } from './features';
-import { canPolishByTyping, coffeeReady, energyOf, focusOf, founderWorkPerDay, typedTodayOf } from './founder';
+import { coffeeReady, energyOf, focusOf, founderWorkPerDay, taskForTyping, typedTodayOf } from './founder';
 import { nextOffice } from './office';
 import { loanLimit, loanTerms } from './bank';
 import { fire, hire, setSalary, talk, teamOf, teamWorkPerDay, type TeamChange } from './team';
@@ -63,8 +63,10 @@ export function applyCommand(state: GameState, cmd: Command, content: GameConten
       const next: GameState = { ...state, focus: Math.min(1, focusOf(state) + cmd.chars / f.focusChars) };
       // Набор кода сразу двигает текущую задачу: игрок ведёт команду своим примером.
       // За игровой день так можно добавить не больше typeBonusCap дневных норм — иначе работу можно было бы «напечатать» на паузе.
-      // Задач нет, а продукт уже есть — основатель берётся его улучшать: набор не должен уходить в пустоту.
-      const tasks = state.tasks.length === 0 && canPolishByTyping(state, content) ? [{ kind: 'polish' as const, progress: 0 }] : state.tasks;
+      // Задач нет — основатель сам берётся за следующую: основа, потом функции по списку, потом улучшение продукта.
+      // Набор не должен уходить в пустоту.
+      const auto = taskForTyping(state, content);
+      const tasks = auto ? [auto] : state.tasks;
       const task = tasks[0];
       const share = Math.min(f.typeBonusCap - typedTodayOf(state), cmd.chars / f.typeCharsPerDay);
       if (!task || share <= 0 || state.resting || state.status !== 'running') return { ok: true, state: next };

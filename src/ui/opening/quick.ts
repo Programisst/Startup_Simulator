@@ -51,7 +51,7 @@ export function wantedCity(search: string): string | undefined {
   return new URLSearchParams(search).get('city') ?? undefined;
 }
 
-/** Партия как после переписки: свои ответы или образец, средний бюджет, обычный город (или названный), цель — выйти в прибыль. */
+/** Партия как после переписки: свои ответы или образец, обычный город (или названный), цель — выйти в прибыль. Стартовые деньги у всех одни. */
 export function quickSetup(answers: Answers, sample: Sample, seed: number, cityId?: string): NewGameSetup {
   let s = startChat();
   s = reply(s, answers.idea ?? sample.idea);
@@ -61,7 +61,6 @@ export function quickSetup(answers: Answers, sample: Sample, seed: number, cityI
   if (s.stage === 'pickType') s = choose(s, 'saas');
   // Тип продукта у образца известен заранее — не гадаем по словам.
   if (answers.idea === undefined) s = { ...s, productType: sample.productType, audienceId: undefined, businessModel: undefined };
-  s = choose(s, 'normal');
   // Неизвестный город кнопкой не выбрать — тогда берётся обычный.
   const picked = choose(s, cityId ?? DEFAULT_CITY ?? '');
   s = choose(picked.stage === 'city' ? choose(s, DEFAULT_CITY ?? '') : picked, 'profit');

@@ -16,7 +16,7 @@ import {
   type ProductTypeId,
 } from '../../core';
 
-export type Stage = 'idea' | 'audience' | 'name' | 'thinking' | 'pickType' | 'savings' | 'city' | 'goal' | 'done';
+export type Stage = 'idea' | 'audience' | 'name' | 'thinking' | 'pickType' | 'city' | 'goal' | 'done';
 
 /** Одно сообщение. Готовая реплика — ключ перевода; то, что написал игрок или нейросеть, — текст. */
 export interface Line {
@@ -38,7 +38,6 @@ export interface ChatState {
   productType?: ProductTypeId;
   audienceId?: string;
   businessModel?: BusinessModel;
-  difficulty?: DifficultyId;
   /** Город, где открывается компания: от него зависят цены, зарплаты, кандидаты и инвесторы */
   cityId?: string;
   goal?: GoalId;
@@ -62,7 +61,10 @@ export interface QuickReply {
 /** Короче этого идея — просто слово, друг попросит рассказать подробнее. */
 const MIN_IDEA = 12;
 const TYPES = Object.keys(content.productTypes) as ProductTypeId[];
-const SAVINGS: DifficultyId[] = ['easy', 'normal', 'hard'];
+/** Все начинают в равных условиях: одни и те же деньги и расходы. Выбора сбережений в переписке нет. */
+export const START_DIFFICULTY: DifficultyId = 'normal';
+/** Друг называет стартовые деньги и спрашивает про город. */
+const askCity = (): Line[] => [{ from: 'friend', key: 'opening.friend.startMoney', params: { cash: content.difficulties[START_DIFFICULTY].startCash } }, ...friend('askCity')];
 const GOALS: GoalId[] = ['profit', 'valuation', 'sandbox'];
 /** Города по порядку из данных игры. Первый в списке ближе всех к среднему по стране — он же берётся, когда выбора не было. */
 const CITIES = content.cities.map((c) => c.id);
@@ -95,8 +97,6 @@ export function reply(s: ChatState, raw: string): ChatState {
 export function quickReplies(s: ChatState): QuickReply[] {
   if (s.stage === 'name') return [{ id: 'skipName', key: 'opening.me.skipName' }];
   if (s.stage === 'pickType') return TYPES.map((id) => ({ id, key: `opening.type.${id}` }));
-  // В ответе видно, с какими деньгами начнёшь: игрок выбирает не наугад.
-  if (s.stage === 'savings') return SAVINGS.map((id) => ({ id, key: `opening.me.savings.${id}`, params: { cash: content.difficulties[id].startCash } }));
   if (s.stage === 'city') return CITIES.map((id) => ({ id, key: `cities.${id}.name` }));
   if (s.stage === 'goal') return GOALS.map((id) => ({ id, key: `opening.me.goal.${id}` }));
   return [];
@@ -121,8 +121,7 @@ export function choose(s: ChatState, id: string): ChatState {
   if (!option) return s;
   const me: Line = { from: 'me', key: option.key, ...(option.params ? { params: option.params } : {}) };
   if (s.stage === 'name') return say({ ...s, name: '' }, 'thinking', me, ...friend('thinking'));
-  if (s.stage === 'pickType') return say(withType(s, id as ProductTypeId), 'savings', me, ...friend(`react.${id}`, 'askSavings'));
-  if (s.stage === 'savings') return say({ ...s, difficulty: id as DifficultyId }, 'city', me, ...friend(`savings.${id}`, 'askCity'));
+  if (s.stage === 'pickType') return say(withType(s, id as ProductTypeId), 'city', me, ...friend(`react.${id}`), ...askCity());
   // Друг отвечает тем, что известно о городе: его описание лежит рядом с данными городов.
   if (s.stage === 'city') return say({ ...s, cityId: id }, 'goal', me, { from: 'friend', key: `cities.${id}.note` }, ...friend('askGoal'));
   if (s.stage === 'goal') return say({ ...s, goal: id as GoalId }, 'done', me, ...friend(`goal.${id}`, 'bye', 'byeSleep'));
@@ -141,11 +140,11 @@ export function resolveIdea(s: ChatState, review: IdeaReviewLike | null): ChatSt
     if (review.strengths) lines.push(...friend('strong'), { from: 'friend', text: review.strengths });
     if (review.risks) lines.push(...friend('risk'), { from: 'friend', text: review.risks });
     if (lines.length === 0) lines.push(...friend(`react.${review.productType}`));
-    return say(next, 'savings', ...lines, ...friend('askSavings'));
+    return say(next, 'city', ...lines, ...askCity());
   }
   const guess = analyzeIdea(story(s), ideaLexicon, content).productType;
   if (!guess) return say(s, 'pickType', ...friend('askType'));
-  return say(withType(s, guess), 'savings', ...friend(`react.${guess}`, 'askSavings'));
+  return say(withType(s, guess), 'city', ...friend(`react.${guess}`), ...askCity());
 }
 
 /** Партия из переписки. Начальное число и обычное название приходят снаружи: логика остаётся повторяемой. */
@@ -161,7 +160,7 @@ export function chatSetup(s: ChatState, seed: number, defaultName: string): NewG
     audienceId: s.audienceId ?? audienceForIdea(story(s), productType, ideaLexicon, content),
     businessModel: s.businessModel ?? modelForIdea(story(s), productType, ideaLexicon),
     goal: s.goal ?? 'profit',
-    difficulty: s.difficulty ?? 'normal',
+    difficulty: START_DIFFICULTY,
     ...((s.cityId ?? DEFAULT_CITY) ? { cityId: s.cityId ?? DEFAULT_CITY } : {}),
   };
 }

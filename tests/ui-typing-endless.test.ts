@@ -6,7 +6,9 @@ import { Actions } from '../src/ui/apartment/laptop/actions';
 import { repairPrefix } from '../src/ui/apartment/laptop/logic';
 import { PROJECT_FILES, WRITTEN_FILES } from '../src/ui/apartment/laptop/project';
 import { LaptopStore } from '../src/ui/apartment/laptop/store';
-import { typedWeight } from '../src/ui/office/GameRoom';
+import { applyCommand, createGame, type GameState } from '../src/core';
+import { KEYS_TO_END_DAY, overtimeAfterKey, typedWeight } from '../src/ui/office/GameRoom';
+import { baseSetup } from './helpers';
 import { DAY_MS } from '../src/ui/store';
 
 describe('редактор кода: код не кончается', () => {
@@ -82,5 +84,37 @@ describe('вес нажатия не зависит от скорости игр
   it('на паузе нажатие весит как на обычной скорости', () => {
     expect(typedWeight(0)).toBe(1);
     expect(typedWeight(1)).toBe(1);
+  });
+});
+
+describe('набор не упирается в предел: лишние нажатия заканчивают день', () => {
+  const typed = (chars: number): GameState => {
+    const r = applyCommand(createGame(baseSetup, content), { type: 'typeCode', chars }, content);
+    if (!r.ok) throw new Error(r.error);
+    return r.state;
+  };
+
+  it('пока дневная норма не набрана, лишние нажатия не считаются', () => {
+    expect(overtimeAfterKey(7, typed(10))).toEqual({ overtime: 0, endDay: false });
+    expect(overtimeAfterKey(3, null)).toEqual({ overtime: 0, endDay: false });
+  });
+
+  it('норма набрана — нажатия копятся, и пятнадцатое заканчивает день', () => {
+    const full = typed(content.config.founder.typeCharsPerDay);
+    let state = { overtime: 0, endDay: false };
+    for (let i = 0; i < KEYS_TO_END_DAY - 1; i++) {
+      state = overtimeAfterKey(state.overtime, full);
+      expect(state.endDay).toBe(false);
+    }
+    expect(overtimeAfterKey(state.overtime, full)).toEqual({ overtime: 0, endDay: true });
+  });
+
+  it('пока игра ждёт ответа на событие, на отдыхе и после конца партии день набором не кончается', () => {
+    const full = typed(content.config.founder.typeCharsPerDay);
+    const last = KEYS_TO_END_DAY - 1;
+    expect(overtimeAfterKey(last, { ...full, pendingEvent: 'badReview' }).endDay).toBe(false);
+    expect(overtimeAfterKey(last, { ...full, resting: true }).endDay).toBe(false);
+    expect(overtimeAfterKey(last, { ...full, status: 'bankrupt' }).endDay).toBe(false);
+    expect(overtimeAfterKey(last, { ...full, tasks: [] }).endDay).toBe(false);
   });
 });

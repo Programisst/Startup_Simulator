@@ -61,7 +61,7 @@ describe('переписка с другом', () => {
 
   it('ответ нейросети: друг пересказывает сильную сторону и риск, тип продукта берётся из ответа', () => {
     const s = resolveIdea(upToThinking('Приложение, где мамы находят няню рядом с домом'), REVIEW);
-    expect(s.stage).toBe('savings');
+    expect(s.stage).toBe('city');
     expect(s.productType).toBe('marketplace');
     expect(s.businessModel).toBe('commission');
     const texts = s.lines.map((l) => l.text);
@@ -71,7 +71,7 @@ describe('переписка с другом', () => {
 
   it('без нейросети идея разбирается по словам', () => {
     const s = resolveIdea(upToThinking('Мобильное приложение-трекер привычек: сон, вода, зарядка'), null);
-    expect(s.stage).toBe('savings');
+    expect(s.stage).toBe('city');
     expect(s.productType).toBe('mobile');
   });
 
@@ -83,21 +83,15 @@ describe('переписка с другом', () => {
     s = choose(s, 'saas');
     expect(s.productType).toBe('saas');
     expect(s.audienceId).toBeTruthy();
-    expect(s.stage).toBe('savings');
+    expect(s.stage).toBe('city');
   });
 
-  it('сбережения задают сложность, потом друг спрашивает город, цель — цель партии; в конце друг прощается', () => {
+  it('стартовые деньги у всех одни: друг называет их и сразу спрашивает город; цель — цель партии; в конце друг прощается', () => {
     let s = resolveIdea(upToThinking('Сервис, который сам выставляет счета клиентам малого бизнеса'), null);
-    expect(quickReplies(s).map((o) => o.id)).toEqual(['easy', 'normal', 'hard']);
-    // В кнопках видно, с какими деньгами начнёшь: игрок не отвечает наугад.
-    expect(quickReplies(s).map((o) => o.params?.cash)).toEqual([
-      content.difficulties.easy.startCash,
-      content.difficulties.normal.startCash,
-      content.difficulties.hard.startCash,
-    ]);
-    s = choose(s, 'hard');
     expect(s.stage).toBe('city');
-    expect(s.lines.find((l) => l.from === 'me' && l.key === 'opening.me.savings.hard')?.params?.cash).toBe(content.difficulties.hard.startCash);
+    // Выбора сбережений нет: игра по сети, все начинают в равных условиях.
+    expect(s.lines.some((l) => l.key?.startsWith('opening.me.savings'))).toBe(false);
+    expect(s.lines.find((l) => l.key === 'opening.friend.startMoney')?.params?.cash).toBe(content.difficulties.normal.startCash);
     // Город: кнопки — все города из данных игры; друг отвечает тем, что о городе известно.
     expect(s.lines.at(-1)?.key).toBe('opening.friend.askCity');
     expect(quickReplies(s).map((o) => o.id)).toEqual(content.cities.map((c) => c.id));
@@ -109,18 +103,19 @@ describe('переписка с другом', () => {
     expect(quickReplies(s).map((o) => o.id)).toEqual(['profit', 'valuation', 'sandbox']);
     s = choose(s, 'valuation');
     expect(s.stage).toBe('done');
-    expect(s.difficulty).toBe('hard');
     expect(s.goal).toBe('valuation');
     // Выбранный город попадает в партию и меняет её.
     const setup = chatSetup(s, 3, 'Моя компания');
     expect(setup.cityId).toBe('sanJose');
     expect(createGame(setup, content).city?.id).toBe('sanJose');
-    expect(createGame(setup, content).livingCostPerMonth).toBeGreaterThan(content.difficulties.hard.livingCostPerMonth);
+    expect(setup.difficulty).toBe('normal');
+    expect(createGame(setup, content).cash).toBe(content.difficulties.normal.startCash);
+    expect(createGame(setup, content).livingCostPerMonth).toBeGreaterThan(content.difficulties.normal.livingCostPerMonth);
   });
 
   it('из переписки собирается партия: своя идея, название, тема', () => {
     let s = resolveIdea(upToThinking('Сервис для малого бизнеса: счета, акты и напоминания клиентам об оплате'), null);
-    s = choose(choose(choose(s, 'normal'), 'denver'), 'profit');
+    s = choose(choose(s, 'denver'), 'profit');
     const setup = chatSetup(s, 5, 'Моя компания');
     expect(setup.cityId).toBe('denver');
     expect(setup.companyName).toBe('Счётчик');
@@ -139,8 +134,6 @@ describe('переписка с другом', () => {
     let unknown = resolveIdea(s, null);
     keys.push(...friendKeys(unknown), ...quickReplies(unknown).map((o) => o.key));
     unknown = choose(unknown, 'ai');
-    keys.push(...friendKeys(unknown), ...quickReplies(unknown).map((o) => o.key));
-    unknown = choose(unknown, 'easy');
     keys.push(...friendKeys(unknown), ...quickReplies(unknown).map((o) => o.key));
     // Реплика друга о городе своя у каждого города — проверяем все.
     for (const c of content.cities) keys.push(...choose(unknown, c.id).lines.filter((l) => l.key).map((l) => l.key!));
