@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
 import { createGame } from '../src/core';
 import i18n from '../src/ui/i18n';
-import { chatSetup, choose, pendingLive, quickReplies, reply, resolveIdea, settleLive, startChat, type ChatState } from '../src/ui/opening/chat';
+import { chatSetup, choose, offerIdeas, pendingLive, quickReplies, readyIdeas, reply, resolveIdea, settleLive, startChat, type ChatState } from '../src/ui/opening/chat';
 
 const friendKeys = (s: ChatState) => s.lines.filter((l) => l.from === 'friend' && l.key).map((l) => l.key!);
 const lastFriend = (s: ChatState) => [...s.lines].reverse().find((l) => l.from === 'friend')!;
@@ -162,5 +162,96 @@ describe('переписка с другом', () => {
     expect(s.lines[second]!.text).toBeUndefined();
     expect(i18n.exists(s.lines[second]!.key!)).toBe(true);
     expect(pendingLive(s)).toBeNull();
+  });
+});
+
+describe('друг подкидывает идею', () => {
+  const OFFERS = [
+    { text: 'Сервис, который сам напоминает клиентам об оплате счетов', productType: 'saas' as const, audienceId: 'smallBusiness', businessModel: 'subscription' as const },
+    { text: 'Приложение, где соседи делятся едой, которая скоро испортится', productType: 'marketplace' as const, audienceId: 'everyone', businessModel: 'commission' as const, themeId: 'food' },
+  ];
+  const keysOf = (s: ChatState) => [...friendKeys(s), ...quickReplies(s).filter((o) => o.key).map((o) => o.key)];
+
+  it('на первом вопросе есть кнопка «подкинь»; дальше друг спрашивает тему — все темы и «любая»', () => {
+    let s = startChat();
+    expect(quickReplies(s).map((o) => o.id)).toEqual(['askIdeas']);
+    s = choose(s, 'askIdeas');
+    expect(s.stage).toBe('pickTheme');
+    expect(lastFriend(s).key).toBe('opening.friend.askTheme');
+    expect(quickReplies(s).map((o) => o.id)).toEqual([...['finance', 'health', 'education', 'games', 'food', 'travel', 'work', 'creative', 'family', 'city', 'dev'].map((id) => `theme:${id}`), 'theme:any']);
+    const any = choose(s, 'theme:any');
+    expect(any).toMatchObject({ stage: 'ideas', ideaTheme: null });
+    const food = choose(s, 'theme:food');
+    expect(food).toMatchObject({ stage: 'ideas', ideaTheme: 'food' });
+    expect(lastFriend(food).key).toBe('opening.friend.lookingIdeas');
+  });
+
+  it('идеи приходят кнопками с готовым текстом; взятая идея — как свой ответ, тип продукта уже известен', () => {
+    let s = offerIdeas(choose(choose(startChat(), 'askIdeas'), 'theme:food'), OFFERS);
+    expect(s.stage).toBe('pickIdea');
+    expect(quickReplies(s).map((o) => o.text ?? o.id)).toEqual([OFFERS[0]!.text, OFFERS[1]!.text, 'moreIdeas', 'ownIdea']);
+    s = choose(s, 'idea:1');
+    expect(s.stage).toBe('audience');
+    expect(s.idea).toBe(OFFERS[1]!.text);
+    expect(s.lines.at(-3)).toEqual({ from: 'me', text: OFFERS[1]!.text });
+    expect(s).toMatchObject({ productType: 'marketplace', audienceId: 'everyone', businessModel: 'commission', picked: true, themeId: 'food' });
+    // Дальше всё как обычно: кто платит, название, разбор — но тип продукта не угадывается заново.
+    s = reply(reply(s, 'Соседи в многоэтажках'), 'Делись');
+    const guessed = resolveIdea(s, null);
+    expect(guessed.stage).toBe('city');
+    expect(guessed.productType).toBe('marketplace');
+    const reviewed = resolveIdea(s, { ...REVIEW, productType: 'saas', audienceId: 'smallBusiness', businessModel: 'subscription' });
+    expect(reviewed.productType).toBe('marketplace');
+    expect(reviewed.lines.map((l) => l.text)).toContain('Срочная реальная проблема.');
+    const setup = chatSetup(choose(choose(guessed, 'austin'), 'profit'), 1, 'X');
+    expect(setup).toMatchObject({ productType: 'marketplace', audienceId: 'everyone', businessModel: 'commission', themeId: 'food', idea: OFFERS[1]!.text });
+    expect(() => createGame(setup, content)).not.toThrow();
+  });
+
+  it('«ещё варианты» — друг думает снова; «напишу сам» — назад к своим словам; ничего не придумал — тоже назад', () => {
+    const offered = offerIdeas(choose(choose(startChat(), 'askIdeas'), 'theme:any'), OFFERS);
+    const more = choose(offered, 'moreIdeas');
+    expect(more.stage).toBe('ideas');
+    expect(more.offers).toEqual(OFFERS);
+    const own = choose(offered, 'ownIdea');
+    expect(own.stage).toBe('idea');
+    expect(lastFriend(own).key).toBe('opening.friend.writeOwn');
+    expect(reply(own, 'Сервис для репетиторов: расписание и оплата уроков').stage).toBe('audience');
+    const empty = offerIdeas(choose(choose(startChat(), 'askIdeas'), 'theme:any'), []);
+    expect(empty.stage).toBe('idea');
+    expect(lastFriend(empty).key).toBe('opening.friend.noIdeas');
+    // Вне подбора идеи не принимаются.
+    expect(offerIdeas(startChat(), OFFERS)).toEqual(startChat());
+  });
+
+  it('готовые идеи — по теме, без повторов, и все с текстом', () => {
+    const seq = [0.1, 0.5, 0.9, 0.3, 0.7];
+    let i = 0;
+    const random = () => seq[i++ % seq.length]!;
+    for (const theme of ['finance', 'food', 'dev', null] as const) {
+      const ideas = readyIdeas(theme, [], random);
+      expect(ideas.length).toBeGreaterThan(0);
+      expect(ideas.length).toBeLessThanOrEqual(3);
+      expect(new Set(ideas.map((x) => x.id)).size).toBe(ideas.length);
+      for (const idea of ideas) {
+        if (theme) expect(idea.theme).toBe(theme);
+        expect(i18n.exists(`new.ideas.${idea.id}`), idea.id).toBe(true);
+      }
+    }
+    // «Ещё варианты» без темы не повторяют только что показанные; в теме, где всего три идеи, повтор неизбежен.
+    const first = readyIdeas(null, [], () => 0);
+    const again = readyIdeas(null, first.map((x) => x.id), () => 0);
+    expect(again.filter((x) => first.some((f) => f.id === x.id))).toEqual([]);
+  });
+
+  it('все реплики и кнопки подсказки есть в переводе', () => {
+    let s = choose(startChat(), 'askIdeas');
+    const keys = keysOf(startChat());
+    keys.push(...keysOf(s));
+    s = choose(s, 'theme:any');
+    keys.push(...friendKeys(s));
+    s = offerIdeas(s, OFFERS);
+    keys.push(...keysOf(s), ...keysOf(choose(s, 'ownIdea')), ...friendKeys(offerIdeas(choose(choose(startChat(), 'askIdeas'), 'theme:any'), [])));
+    expect([...new Set(keys)].filter((k) => !i18n.exists(k))).toEqual([]);
   });
 });

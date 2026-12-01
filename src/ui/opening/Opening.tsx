@@ -2,10 +2,10 @@
 // Из переписки собирается своя партия. Нейросеть помогает понять идею; нет её — друг понимает по словам.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { aiAnalyzeIdea, aiFriend } from '../../ai/client';
+import { aiAnalyzeIdea, aiFriend, aiSuggestIdeas } from '../../ai/client';
 import type { NewGameSetup } from '../../core';
 import { RoomGuard } from '../office/GameRoom';
-import { chatSetup, choose, pendingLive, reply, resolveIdea, settleLive, startChat } from './chat';
+import { chatSetup, choose, IDEAS_SHOWN, offerIdeas, pendingLive, readyIdeas, reply, resolveIdea, settleLive, startChat, type IdeaOffer } from './chat';
 import { Messenger } from './Messenger';
 
 const IsometricOffice = lazy(() => import('../isometric/IsometricOffice').then((m) => ({ default: m.IsometricOffice })));
@@ -41,6 +41,32 @@ export function Opening({ onStart }: { onStart: (setup: NewGameSetup) => void })
       alive = false;
     };
   }, [chat.stage, chat.idea, chat.audienceText, i18n.language]);
+
+  // Друг подбирает идеи: спрашиваем нейросеть, не ответила — берём готовые идеи по теме.
+  const ideasAsked = chat.stage === 'ideas' ? chat.lines.length : -1;
+  useEffect(() => {
+    if (ideasAsked < 0) return;
+    let alive = true;
+    const started = performance.now();
+    const s = chatRef.current;
+    const theme = s.ideaTheme ?? null;
+    const label = theme ? t(`new.themes.${theme}`) : null;
+    const shown = (s.offers ?? []).map((o) => o.text);
+    void aiSuggestIdeas(label, i18n.language === 'en' ? 'en' : 'ru').then((fresh) => {
+      const fromAi: IdeaOffer[] = (fresh ?? []).filter((o) => !shown.includes(o.text)).slice(0, IDEAS_SHOWN);
+      const offers: IdeaOffer[] =
+        fromAi.length > 0
+          ? fromAi
+          : readyIdeas(theme, []).map((seed) => ({ text: t(`new.ideas.${seed.id}`), productType: seed.productType, audienceId: seed.audienceId, businessModel: seed.businessModel, themeId: seed.theme })).filter((o) => !shown.includes(o.text));
+      const wait = Math.max(0, THINK_MS - (performance.now() - started));
+      window.setTimeout(() => {
+        if (alive) setChat((c) => offerIdeas(c, offers));
+      }, wait);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ideasAsked, t, i18n.language]);
 
   // Живая реакция друга на слова игрока: спрашиваем нейросеть, не ответила — остаётся заготовка.
   const live = pendingLive(chat);

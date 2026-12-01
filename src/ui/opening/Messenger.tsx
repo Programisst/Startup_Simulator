@@ -60,7 +60,7 @@ export function Messenger({ chat, onReply, onChoose, onSettled }: Props) {
   const ready = !next;
   const canType = ready && TYPED_STAGES.has(chat.stage);
   const options = ready ? quickReplies(chat) : [];
-  const typing = next?.from === 'friend' || chat.stage === 'thinking';
+  const typing = next?.from === 'friend' || chat.stage === 'thinking' || chat.stage === 'ideas';
 
   // Новое сообщение или выехали кнопки-ответы (список стал ниже) — плавно прокручиваем вниз.
   useLayoutEffect(() => {
@@ -146,8 +146,8 @@ export function Messenger({ chat, onReply, onChoose, onSettled }: Props) {
 
         <div className={`ms-quick${options.length ? ' shown' : ''}`}>
           {options.map((o, i) => (
-            <button key={o.id} type="button" className="ms-chip" style={{ animationDelay: `${i * 60}ms` }} onClick={() => onChoose(o.id)}>
-              {t(o.key, fmt(o.params))}
+            <button key={o.id} type="button" className={o.text !== undefined ? 'ms-chip idea' : 'ms-chip'} data-chip={o.id} style={{ animationDelay: `${i * 60}ms` }} onClick={() => onChoose(o.id)}>
+              {o.text ?? t(o.key, fmt(o.params))}
             </button>
           ))}
         </div>
