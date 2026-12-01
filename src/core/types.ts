@@ -683,6 +683,7 @@ export interface GameConfig {
   threats: ThreatsConfig;
   roadmap: RoadmapConfig;
   cities: CitiesConfig;
+  growth: GrowthConfig;
   startReputation: number;
   startCapacity: number;
   capacityTiers: number[];
@@ -1001,6 +1002,22 @@ export interface CountryDef {
   officeRent: number;
 }
 
+/**
+ * Потолок «сарафанного радио»: во сколько раз за год оно может вырастить компанию с месячным доходом R.
+ * Потолок = 1 + k × (R / scale) ^ (−power), но не больше max; при R ≤ freeBelow потолка нет.
+ */
+export interface GrowthConfig {
+  /** Пока доход за 30 дней не больше этого, сарафан ничем не ограничен */
+  freeBelow: number;
+  scale: number;
+  k: number;
+  power: number;
+  /** Выше этого потолок не бывает даже у небольшой компании */
+  max: number;
+  /** В какой степени множитель притока от маркетологов, акций и обновлений поднимает разрешённый прирост */
+  boostPower: number;
+}
+
 /** Как настоящие цифры города переводятся в игру. */
 export interface CitiesConfig {
   /** Сколько программистов в «обычном городе»: каждое удвоение — ещё один кандидат в списке */
@@ -1135,6 +1152,8 @@ export interface DayBreakdown {
   salaryCost: number;
   /** Службы компании за день: поддержка, продажи, администрация, сопровождение. В старых сохранениях поля нет. */
   opsCost?: number;
+  /** Бесплатный приток сегодня упёрся в потолок роста */
+  inflowCapped?: boolean;
   /** Доход от подработки основателя — не входит в доход продукта */
   sideIncome: number;
   expenses: number;
