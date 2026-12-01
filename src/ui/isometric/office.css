@@ -28,6 +28,9 @@
 
 .iso-page[data-opening=true] .iso-view { inset: 20px 18px; }
 .iso-page[data-scene=home] .iso-target[data-spot=rest] { height: calc(var(--iso-target-height) * 1.6); }
+@media (pointer: coarse) {
+  .iso-page[data-scene=home] .iso-target[data-spot=computer] { min-width: 44px; min-height: 44px; }
+}
 .iso-sleep {
   display: flex;
   flex-direction: column;
