@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
 import { createGame } from '../src/core';
 import i18n from '../src/ui/i18n';
-import { chatSetup, choose, offerIdeas, pendingLive, quickReplies, readyIdeas, reply, resolveIdea, settleLive, startChat, type ChatState } from '../src/ui/opening/chat';
+import { chatSetup, choose, fallbackOptions, offerIdeas, pendingLive, quickReplies, readyIdeas, reply, resolveIdea, settleLive, startChat, type ChatState } from '../src/ui/opening/chat';
 
 const friendKeys = (s: ChatState) => s.lines.filter((l) => l.from === 'friend' && l.key).map((l) => l.key!);
 const lastFriend = (s: ChatState) => [...s.lines].reverse().find((l) => l.from === 'friend')!;
@@ -253,5 +253,71 @@ describe('друг подкидывает идею', () => {
     s = offerIdeas(s, OFFERS);
     keys.push(...keysOf(s), ...keysOf(choose(s, 'ownIdea')), ...friendKeys(offerIdeas(choose(choose(startChat(), 'askIdeas'), 'theme:any'), [])));
     expect([...new Set(keys)].filter((k) => !i18n.exists(k))).toEqual([]);
+  });
+});
+
+describe('с другом можно советоваться', () => {
+  /** Идея рассказана, и реакция друга уже пришла (без вариантов): идёт вопрос «кто платит». */
+  const toAudience = () => {
+    const s = reply(startChat(), 'Приложение, которое помогает найти свободную парковку в центре города');
+    return settleLive(s, pendingLive(s)!, null, []);
+  };
+  const live = (s: ChatState) => s.lines[pendingLive(s)!]!;
+
+  it('после идеи друг откликается и заодно предлагает варианты, кто платит; после ответа — варианты названия', () => {
+    let s = reply(startChat(), 'Приложение, которое помогает найти свободную парковку в центре города');
+    expect(s.stage).toBe('audience');
+    expect(live(s)).toMatchObject({ live: true, ask: 'audience' });
+    s = settleLive(s, pendingLive(s)!, 'Ого, больная тема.', ['Водители в центре', 'Владельцы парковок', 'Торговые центры']);
+    expect(quickReplies(s).map((o) => o.text ?? o.id)).toEqual(['Водители в центре', 'Владельцы парковок', 'Торговые центры', 'askFriend']);
+    // Вариант — как свой ответ.
+    s = choose(s, 'opt:1');
+    expect(s).toMatchObject({ stage: 'name', audienceText: 'Владельцы парковок', options: [] });
+    expect(live(s)).toMatchObject({ ask: 'name' });
+    s = settleLive(s, pendingLive(s)!, 'Логично.', ['Паркуйся', 'Место', 'Стоянка']);
+    expect(quickReplies(s).map((o) => o.text ?? o.id)).toEqual(['Паркуйся', 'Место', 'Стоянка', 'askFriend', 'skipName']);
+    s = choose(s, 'opt:0');
+    expect(s).toMatchObject({ stage: 'thinking', name: 'Паркуйся' });
+  });
+
+  it('вопрос или просьба помочь — не ответ: друг советует, вопрос остаётся тем же', () => {
+    for (const text of ['без понятия, подскажи', 'а ты как думаешь?', 'не знаю', 'Предложи варианты']) {
+      const s = reply(toAudience(), text);
+      expect(s.stage, text).toBe('audience');
+      expect(s.audienceText, text).toBe('');
+      expect(live(s), text).toMatchObject({ help: true, ask: 'audience', key: 'opening.friend.helpFallback' });
+    }
+    // Обычный ответ, даже с вопросительными словами внутри, — ответ.
+    expect(reply(toAudience(), 'Водители, которые по полчаса ищут, где встать').stage).toBe('name');
+    // Кнопка «Спроси у друга» — то же самое.
+    const asked = choose(toAudience(), 'askFriend');
+    expect(asked.stage).toBe('audience');
+    expect(asked.lines.at(-2)).toEqual({ from: 'me', key: 'opening.me.askFriend' });
+    expect(live(asked)).toMatchObject({ help: true, ask: 'audience' });
+    // На первом вопросе «подскажи» — это просьба подкинуть идею.
+    expect(reply(startChat(), 'подскажи').stage).toBe('pickTheme');
+  });
+
+  it('варианты ставятся, только пока их вопрос открыт; без вариантов кнопка «Спроси у друга» всё равно есть', () => {
+    const s = reply(startChat(), 'Приложение, которое помогает найти свободную парковку в центре города');
+    const index = pendingLive(s)!;
+    // Игрок уже ответил, а варианты на прошлый вопрос пришли поздно — их не показываем.
+    expect(settleLive({ ...s, stage: 'name' }, index, 'Ок', ['A', 'B']).options ?? []).toEqual([]);
+    expect(quickReplies(settleLive(s, index, null)).map((o) => o.id)).toEqual(['askFriend']);
+  });
+
+  it('готовые варианты: кто платит — аудитории типа продукта, названия — три разных и одни и те же для одной идеи', () => {
+    const s = { ...toAudience(), productType: 'saas' as const };
+    expect(fallbackOptions(s, 'audience', (id) => id)).toEqual(['smallBusiness', 'enterprise', 'freelancers']);
+    const names = fallbackOptions(s, 'name', (id) => id);
+    expect(names).toHaveLength(3);
+    expect(new Set(names).size).toBe(3);
+    expect(fallbackOptions(s, 'name', (id) => id)).toEqual(names);
+    for (const n of names) expect(n.length).toBeLessThanOrEqual(12);
+  });
+
+  it('все новые реплики и кнопки есть в переводе', () => {
+    const keys = ['opening.friend.helpFallback', 'opening.me.askFriend'];
+    expect(keys.filter((k) => !i18n.exists(k))).toEqual([]);
   });
 });

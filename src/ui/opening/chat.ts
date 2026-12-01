@@ -2,7 +2,7 @@
 // Друг спрашивает, игрок отвечает своими словами; из ответов собирается своя партия.
 // Нейросеть помогает понять идею (resolveIdea получает её ответ), но без неё переписка тоже доходит до конца.
 import { content } from '../../content';
-import { ideaLexicon, ideaSeeds, ideaThemes, themeLexicon, type IdeaSeed, type IdeaThemeId } from '../../content/ideas';
+import { ideaLexicon, ideaSeeds, ideaThemes, nameParts, themeLexicon, type IdeaSeed, type IdeaThemeId } from '../../content/ideas';
 import {
   analyzeIdea,
   audienceForIdea,
@@ -37,7 +37,13 @@ export interface Line {
   text?: string;
   /** Живая реплика друга: ждёт ответа нейросети, а пока не дождалась — стоит заготовка из key */
   live?: boolean;
+  /** Живая реплика: на какой вопрос друг заодно предлагает варианты и просит ли игрок совета */
+  ask?: Ask;
+  help?: boolean;
 }
+
+/** Вопросы, на которые друг предлагает варианты ответа. */
+export type Ask = 'audience' | 'name';
 
 export interface ChatState {
   stage: Stage;
@@ -48,6 +54,8 @@ export interface ChatState {
   productType?: ProductTypeId;
   audienceId?: string;
   businessModel?: BusinessModel;
+  /** Варианты ответа на текущий вопрос — от нейросети или готовые */
+  options?: string[];
   /** Подсказка идей: какую тему выбрал игрок (null — любую) и что друг предложил */
   ideaTheme?: IdeaThemeId | null;
   offers?: IdeaOffer[];
@@ -91,8 +99,26 @@ const CITIES = content.cities.map((c) => c.id);
 export const DEFAULT_CITY = CITIES[0];
 
 const friend = (...keys: string[]): Line[] => keys.map((key) => ({ from: 'friend', key: `opening.friend.${key}` }));
-/** Реакция друга на слова игрока: живая от нейросети, заготовка — если та не ответила. */
-const liveLine = (key: string): Line => ({ from: 'friend', key: `opening.friend.${key}`, live: true });
+/** Реакция друга на слова игрока: живая от нейросети, заготовка — если та не ответила. ask — на какой вопрос он заодно подкинет варианты. */
+const liveLine = (key: string, ask?: Ask): Line => ({ from: 'friend', key: `opening.friend.${key}`, live: true, ...(ask ? { ask } : {}) });
+
+/** Игрок не отвечает, а спрашивает или просит помочь: тогда друг советует, а вопрос остаётся. */
+const HELP_WORDS = /подскаж|не знаю|без понятия|хз|помоги|посоветуй|как думаешь|что думаешь|предложи|придумай|варианты|help|no idea|not sure|suggest/i;
+export function asksForHelp(text: string): boolean {
+  return /\?\s*$/.test(text) || HELP_WORDS.test(text);
+}
+
+/** Готовые варианты, если нейросеть не ответила: кто платит — по аудиториям типа продукта; названия — из слогов, по словам идеи. */
+export function fallbackOptions(s: ChatState, ask: Ask, audienceNames: (id: string) => string): string[] {
+  if (ask === 'audience') {
+    const type = s.productType ?? analyzeIdea(s.idea, ideaLexicon, content).productType ?? 'saas';
+    return content.productTypes[type].audiences.slice(0, 3).map((a) => audienceNames(a.id));
+  }
+  let hash = 0;
+  for (const ch of s.idea) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const { starts, ends } = nameParts;
+  return [0, 1, 2].map((i) => starts[(hash + i * 5) % starts.length]! + ends[(hash + i * 7) % ends.length]!);
+}
 const say = (s: ChatState, stage: Stage, ...lines: Line[]): ChatState => ({ ...s, stage, lines: [...s.lines, ...lines] });
 
 export function startChat(): ChatState {
@@ -104,12 +130,15 @@ export function reply(s: ChatState, raw: string): ChatState {
   const text = raw.replace(/\s+/g, ' ').trim();
   if (!text) return s;
   const me: Line = { from: 'me', text };
+  // Просит совета или спрашивает — друг отвечает по делу, а вопрос остаётся тем же.
+  if ((s.stage === 'audience' || s.stage === 'name') && asksForHelp(text)) return say(s, s.stage, me, { from: 'friend', key: 'opening.friend.helpFallback', live: true, ask: s.stage, help: true });
   if (s.stage === 'idea') {
+    if (asksForHelp(text) && text.length < 40) return say(s, 'pickTheme', me, ...friend('askTheme'));
     if (text.length < MIN_IDEA) return say(s, 'idea', me, ...friend('tooShort'));
-    return say({ ...s, idea: cleanIdea(text) }, 'audience', me, liveLine('likeIt'), ...friend('askAudience'));
+    return say({ ...s, idea: cleanIdea(text), options: [] }, 'audience', me, liveLine('likeIt', 'audience'), ...friend('askAudience'));
   }
-  if (s.stage === 'audience') return say({ ...s, audienceText: text }, 'name', me, liveLine('audienceOk'), ...friend('askName'));
-  if (s.stage === 'name') return say({ ...s, name: text.slice(0, 40) }, 'thinking', me, ...friend('thinking'));
+  if (s.stage === 'audience') return say({ ...s, audienceText: text, options: [] }, 'name', me, liveLine('audienceOk', 'name'), ...friend('askName'));
+  if (s.stage === 'name') return say({ ...s, name: text.slice(0, 40), options: [] }, 'thinking', me, ...friend('thinking'));
   return s;
 }
 
@@ -124,7 +153,13 @@ export function quickReplies(s: ChatState): QuickReply[] {
       { id: 'moreIdeas', key: 'opening.me.moreIdeas' },
       { id: 'ownIdea', key: 'opening.me.ownIdea' },
     ];
-  if (s.stage === 'name') return [{ id: 'skipName', key: 'opening.me.skipName' }];
+  // Кто платит и как назвать: варианты от друга, «спроси у друга», а у названия — ещё «пока без названия».
+  if (s.stage === 'audience' || s.stage === 'name')
+    return [
+      ...(s.options ?? []).map((text, i) => ({ id: `opt:${i}`, key: '', text })),
+      { id: 'askFriend', key: 'opening.me.askFriend' },
+      ...(s.stage === 'name' ? [{ id: 'skipName', key: 'opening.me.skipName' }] : []),
+    ];
   if (s.stage === 'pickType') return TYPES.map((id) => ({ id, key: `opening.type.${id}` }));
   if (s.stage === 'city') return CITIES.map((id) => ({ id, key: `cities.${id}.name` }));
   if (s.stage === 'goal') return GOALS.map((id) => ({ id, key: `opening.me.goal.${id}` }));
@@ -164,10 +199,15 @@ export function choose(s: ChatState, id: string): ChatState {
       { ...s, idea: cleanIdea(offer.text), productType: offer.productType, audienceId: offer.audienceId, businessModel: offer.businessModel, picked: true, ...(offer.themeId ? { themeId: offer.themeId } : {}) },
       'audience',
       me,
-      liveLine('likeIt'),
+      liveLine('likeIt', 'audience'),
       ...friend('askAudience'),
     );
   }
+  if ((s.stage === 'audience' || s.stage === 'name') && id.startsWith('opt:')) {
+    const option = s.options?.[Number(id.slice(4))];
+    return option ? reply(s, option) : s;
+  }
+  if ((s.stage === 'audience' || s.stage === 'name') && id === 'askFriend') return say(s, s.stage, me, { from: 'friend', key: 'opening.friend.helpFallback', live: true, ask: s.stage, help: true });
   if (s.stage === 'name') return say({ ...s, name: '' }, 'thinking', me, ...friend('thinking'));
   if (s.stage === 'pickType') return say(withType(s, id as ProductTypeId), 'city', me, ...friend(`react.${id}`), ...askCity());
   // Друг отвечает тем, что известно о городе: его описание лежит рядом с данными городов.
@@ -241,10 +281,14 @@ export function pendingLive(s: ChatState): number | null {
   return i < 0 ? null : i;
 }
 
-/** Нейросеть ответила (text) или нет (null — остаётся заготовка). */
-export function settleLive(s: ChatState, index: number, text: string | null): ChatState {
+/**
+ * Нейросеть ответила (text и варианты) или нет (null — остаётся заготовка, варианты готовые).
+ * Варианты ставятся, только если вопрос, на который они, всё ещё открыт.
+ */
+export function settleLive(s: ChatState, index: number, text: string | null, options: string[] = []): ChatState {
   const line = s.lines[index];
   if (!line?.live) return s;
   const settled: Line = { from: line.from, ...(line.key ? { key: line.key } : {}), ...(text ? { text } : {}) };
-  return { ...s, lines: s.lines.map((l, i) => (i === index ? settled : l)) };
+  const next = { ...s, lines: s.lines.map((l, i) => (i === index ? settled : l)) };
+  return line.ask && line.ask === s.stage && options.length > 0 ? { ...next, options } : next;
 }
