@@ -38,11 +38,13 @@ export function App() {
   const running = game !== null && game.status === 'running' && game.pendingEvent === null && speed > 0;
 
   // Время идёт по таймеру: на скорости ×1 игровой день длится DAY_MS.
+  // Каждый день ждёт свои DAY_MS / speed: день, законченный набором кода, начинает отсчёт заново.
+  const today = game?.day ?? -1;
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(step, DAY_MS / speed);
-    return () => clearInterval(timer);
-  }, [running, speed, step]);
+    const timer = setTimeout(step, DAY_MS / speed);
+    return () => clearTimeout(timer);
+  }, [running, speed, step, today]);
 
   if (!game) return <NewGame />;
 

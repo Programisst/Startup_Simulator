@@ -1,9 +1,10 @@
 // Управление временем прямо в квартире: пауза, скорость, сохранение.
 // Выглядит как остальные плашки квартиры, а не как строка меню.
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { money } from '../format';
 import { PixelIcon, type PixelIconName } from '../pixelIcons';
-import { useStore, type Speed } from '../store';
+import { DAY_MS, useStore, type Speed } from '../store';
 
 const SPEEDS: Speed[] = [0, 1, 2, 5];
 /** Пиксельные значки вместо надписей: пауза и одна, две, три стрелки. */
@@ -15,9 +16,37 @@ export function RoomControls() {
   const setSpeed = useStore((s) => s.setSpeed);
   const save = useStore((s) => s.save);
   const [saved, setSaved] = useState(false);
+  const game = useStore((s) => s.game);
+  // Время идёт: партия не окончена, событие не ждёт ответа и скорость не на паузе.
+  const running = !!game && game.status === 'running' && game.pendingEvent === null && speed > 0;
+  const day = (game?.day ?? 0) + 1;
+  // Чем кончился вчерашний день: доход и подработка минус все расходы.
+  const b = game?.lastDay;
+  const delta = b ? b.revenue + b.sideIncome - b.expenses : 0;
 
   return (
     <>
+      {/* Ход дня: номер дня и полоска, которая заполняется, пока день идёт. Простой вид — нужно оформление. */}
+      {game && (
+        <div className={`lm-card lm-day${running ? ' running' : ' paused'}`} data-day={day} data-running={running}>
+          <div className="lm-day-row">
+            <b>{t('top.dayN', { day })}</b>
+            <span>{running ? t('top.running') : game.pendingEvent !== null ? t('top.waitingEvent') : t('top.stopped')}</span>
+          </div>
+          <i className="lm-day-bar" aria-hidden="true">
+            <i
+              key={`${game.day}-${speed}`}
+              className="lm-day-fill"
+              style={{ animationDuration: `${DAY_MS / Math.max(1, speed)}ms`, animationPlayState: running ? 'running' : 'paused' } as CSSProperties}
+            />
+          </i>
+          {game.day > 0 && (
+            <span key={game.day} className={`lm-day-delta${delta < 0 ? ' minus' : ' plus'}`} data-day-delta={Math.round(delta)}>
+              {t('top.dayDelta', { value: `${delta < 0 ? '−' : '+'}${money(Math.abs(delta))}` })}
+            </span>
+          )}
+        </div>
+      )}
       <div className="lm-card lm-speed" role="group" aria-label={t('top.speed')}>
         {SPEEDS.map((sp) => (
           <button
