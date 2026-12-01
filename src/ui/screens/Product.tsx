@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { content } from '../../content';
 import { featuresOf, overload, type Task } from '../../core';
 import { FounderCare } from '../components/FounderCare';
+import { FounderDayPanel } from '../components/FounderDayPanel';
 import { ReleasePanel } from '../components/ReleasePanel';
 import { RoadmapPanel } from '../components/RoadmapPanel';
 import { money, num } from '../format';
@@ -42,6 +43,7 @@ export function Product() {
         <div className="card"><span>{t('metrics.debt')}</span><b>{num(game.debt)}</b><small>{t('product.debtHint')}</small></div>
       </div>
 
+      <FounderDayPanel />
       {game.launched && <ReleasePanel />}
       <RoadmapPanel />
 

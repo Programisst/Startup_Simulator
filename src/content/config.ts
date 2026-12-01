@@ -262,6 +262,22 @@ export const config: GameConfig = {
     ],
     cutCooldownDays: 90,
   },
+  // Дела дня основателя (docs/02-economy.md, раздел 39). Числа — настройка игры: открытых данных о том,
+  // насколько разговоры с клиентами улучшают продукт, нет; известно только, что «не нужен рынку» — главная причина закрытий.
+  founderDay: {
+    energy: { interviews: 12, landing: 10, meetup: 15, gig: 25 },
+    interviewFit: 0.05,
+    interviewDecay: 0.8,
+    interviewsMax: 6,
+    landingCost: 40,
+    waitlistShare: 0.5,
+    waitlistConversion: 0.4,
+    meetupCost: 25,
+    meetupReputation: 3,
+    meetupCooldownDays: 14,
+    gigMultiplier: 1.5,
+    gigCooldownDays: 7,
+  },
   // Потолок «сарафанного радио» (docs/02-economy.md, раздел 38). До $3 000 дохода в месяц его нет.
   // Дальше: при $30 тыс. в месяц — не больше ×4,4 за год, при $170 тыс. — ×2,6, при $1,5 млн — ×1,7.
   // Это между лучшей четвертью частных компаний и лучшими венчурными (тройной-тройной-двойной рост).

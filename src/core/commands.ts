@@ -8,6 +8,7 @@ import { buyTarget, checkTarget } from './acquisitions';
 import { cutOps } from './ops';
 import { respondThreat } from './threats';
 import { beforePolish, checkRequest, dropRequest, takeRequest } from './roadmap';
+import { doDayAction, waitlistUsersAtLaunch } from './founderDay';
 import { applyEffects } from './events';
 import { featuresOf } from './features';
 import { coffeeReady, energyOf, focusOf, founderWorkPerDay, taskForTyping, typedTodayOf } from './founder';
@@ -115,6 +116,11 @@ export function applyCommand(state: GameState, cmd: Command, content: GameConten
     case 'buyTarget': {
       const next = cmd.type === 'checkTarget' ? checkTarget(state, content) : buyTarget(state, content, cmd.offer);
       return next ? { ok: true, state: next } : fail('acquisitionUnavailable');
+    }
+
+    case 'dayAction': {
+      const next = doDayAction(state, content, cmd.action);
+      return next ? { ok: true, state: next } : fail('dayActionUnavailable');
     }
 
     case 'takeRequest':
@@ -289,10 +295,14 @@ export function applyCommand(state: GameState, cmd: Command, content: GameConten
       if (core && !state.doneFeatures.includes(core.id)) return fail('coreFeatureRequired');
       // Первые недели после запуска к новинке приходит больше людей, чем потом.
       const pace = content.config.pace;
+      // Список ожидания: часть подписчиков приходит пользователями в первый же день.
+      const fromWaitlist = waitlistUsersAtLaunch(state, content);
       return {
         ok: true,
         state: {
           ...state,
+          users: state.users + fromWaitlist,
+          ...(state.founderDay?.waitlist != null ? { founderDay: { ...state.founderDay, waitlist: null } } : {}),
           launched: true,
           launchDay: state.day,
           modifiers: [...state.modifiers, { target: 'acquisition', factor: pace.launchBoost, untilDay: state.day + pace.launchDays }],

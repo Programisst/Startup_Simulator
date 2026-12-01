@@ -40,6 +40,8 @@ export function useFeedText(): (item: NewsItem) => string {
         return t(item.id === 'joined' ? 'feed.items.headhuntJoined' : 'feed.items.headhuntDeclined', { name: nameOf(item.value ?? 0) });
       case 'acquisition':
         return t(`feed.items.acquisition${(item.id ?? '').charAt(0).toUpperCase()}${(item.id ?? '').slice(1)}`, { value: num(item.value ?? 0) });
+      case 'founderDay':
+        return t(`feed.items.founderDay${(item.id ?? '').charAt(0).toUpperCase()}${(item.id ?? '').slice(1)}`, { value: item.id === 'gig' ? money(item.value ?? 0) : num(item.value ?? 0) });
       case 'request': {
         // id — «источник:исход»; variant — номер названия в списке источника.
         const [source = '', outcome = ''] = (item.id ?? '').split(':');

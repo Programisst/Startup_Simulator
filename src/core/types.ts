@@ -684,6 +684,7 @@ export interface GameConfig {
   roadmap: RoadmapConfig;
   cities: CitiesConfig;
   growth: GrowthConfig;
+  founderDay: FounderDayConfig;
   startReputation: number;
   startCapacity: number;
   capacityTiers: number[];
@@ -782,7 +783,7 @@ export interface CampaignsState {
 /** Заметное событие дня для ленты: мир откликается на то, что делает игрок. */
 export interface NewsItem {
   day: number;
-  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request';
+  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay';
   /** Число, о котором новость: пользователей, платящих, долларов; для звезды — число, по которому подбирается имя */
   value?: number;
   /** Для готовой функции — её id */
@@ -1016,6 +1017,41 @@ export interface GrowthConfig {
   max: number;
   /** В какой степени множитель притока от маркетологов, акций и обновлений поднимает разрешённый прирост */
   boostPower: number;
+}
+
+/** Дела дня основателя. */
+export type FounderDayId = 'interviews' | 'landing' | 'meetup' | 'gig';
+
+export interface FounderDayConfig {
+  /** Сколько сил стоит каждое дело */
+  energy: Record<FounderDayId, number>;
+  /** Разговоры с клиентами: на сколько улучшается попадание в рынок в первый раз, во сколько раз меньше каждый следующий, сколько всего */
+  interviewFit: number;
+  interviewDecay: number;
+  interviewsMax: number;
+  /** Страница со списком ожидания: цена, какая доля «нашли сами» подписывается, какая доля подписчиков приходит в день запуска */
+  landingCost: number;
+  waitlistShare: number;
+  waitlistConversion: number;
+  /** Встреча основателей: билет, прибавка к репутации, перерыв */
+  meetupCost: number;
+  meetupReputation: number;
+  meetupCooldownDays: number;
+  /** Срочный заказ: во сколько раз выше обычной дневной подработки и перерыв */
+  gigMultiplier: number;
+  gigCooldownDays: number;
+}
+
+/** Дела дня. Необязательное поле: в старых сохранениях его нет. */
+export interface FounderDayState {
+  /** В какой день было последнее дело и какое */
+  day: number;
+  done: FounderDayId | null;
+  interviews: number;
+  lastMeetup: number;
+  lastGig: number;
+  /** Подписчики страницы со списком ожидания; null — страницы нет */
+  waitlist: number | null;
 }
 
 /** Как настоящие цифры города переводятся в игру. */
@@ -1264,6 +1300,8 @@ export interface GameState {
   ops?: OpsState;
   /** Угрозы большой компании. Необязательное поле: в старых сохранениях его нет. */
   threats?: ThreatsState;
+  /** Дела дня основателя. Необязательное поле: в старых сохранениях его нет. */
+  founderDay?: FounderDayState;
   /** Запросы рынка. Необязательное поле: в старых сохранениях его нет. */
   roadmap?: RoadmapState;
   /** Город, где основана компания. Необязательное поле: в старых сохранениях его нет — тогда всё как в среднем по стране. */
@@ -1329,6 +1367,8 @@ export type Command =
   /** Покупка компании: заказать проверку; купить за полную цену или предложить меньше */
   | { type: 'checkTarget' }
   | { type: 'buyTarget'; offer: 'full' | 'low' }
+  /** Потратить день основателя на дело вместо кода */
+  | { type: 'dayAction'; action: FounderDayId }
   /** Взять запрос рынка в работу */
   | { type: 'takeRequest'; source: RequestSource }
   /** Проверить спрос, прежде чем строить */
@@ -1385,6 +1425,7 @@ export type CommandError =
   | 'acquisitionUnavailable'
   | 'opsCutUnavailable'
   | 'requestUnavailable'
+  | 'dayActionUnavailable'
   | 'threatUnavailable'
   | 'notEnoughCash'
   | 'talkTooSoon'
