@@ -2,7 +2,7 @@
 // Друг спрашивает, игрок отвечает своими словами; из ответов собирается своя партия.
 // Нейросеть помогает понять идею (resolveIdea получает её ответ), но без неё переписка тоже доходит до конца.
 import { content } from '../../content';
-import { ideaLexicon, themeLexicon } from '../../content/ideas';
+import { ideaLexicon, ideaSeeds, ideaThemes, themeLexicon, type IdeaSeed, type IdeaThemeId } from '../../content/ideas';
 import {
   analyzeIdea,
   audienceForIdea,
@@ -16,7 +16,17 @@ import {
   type ProductTypeId,
 } from '../../core';
 
-export type Stage = 'idea' | 'audience' | 'name' | 'thinking' | 'pickType' | 'city' | 'goal' | 'done';
+export type Stage = 'idea' | 'pickTheme' | 'ideas' | 'pickIdea' | 'audience' | 'name' | 'thinking' | 'pickType' | 'city' | 'goal' | 'done';
+
+/** Идея, которую друг подкинул: от нейросети или из готовых. Тип продукта и аудитория уже известны. */
+export interface IdeaOffer {
+  text: string;
+  productType: ProductTypeId;
+  audienceId: string;
+  businessModel: BusinessModel;
+  /** Тема готовой идеи; у идей от нейросети её нет — определится по словам */
+  themeId?: string;
+}
 
 /** Одно сообщение. Готовая реплика — ключ перевода; то, что написал игрок или нейросеть, — текст. */
 export interface Line {
@@ -38,6 +48,12 @@ export interface ChatState {
   productType?: ProductTypeId;
   audienceId?: string;
   businessModel?: BusinessModel;
+  /** Подсказка идей: какую тему выбрал игрок (null — любую) и что друг предложил */
+  ideaTheme?: IdeaThemeId | null;
+  offers?: IdeaOffer[];
+  /** Идея взята из подсказки: тип продукта, аудитория и тема уже известны, по словам их не угадываем */
+  picked?: boolean;
+  themeId?: string;
   /** Город, где открывается компания: от него зависят цены, зарплаты, кандидаты и инвесторы */
   cityId?: string;
   goal?: GoalId;
@@ -55,6 +71,8 @@ export interface IdeaReviewLike {
 export interface QuickReply {
   id: string;
   key: string;
+  /** Готовый текст вместо ключа перевода — для идей, которые придумала нейросеть */
+  text?: string;
   params?: Record<string, number>;
 }
 
@@ -66,6 +84,8 @@ export const START_DIFFICULTY: DifficultyId = 'normal';
 /** Друг называет стартовые деньги и спрашивает про город. */
 const askCity = (): Line[] => [{ from: 'friend', key: 'opening.friend.startMoney', params: { cash: content.difficulties[START_DIFFICULTY].startCash } }, ...friend('askCity')];
 const GOALS: GoalId[] = ['profit', 'valuation', 'sandbox'];
+/** Сколько идей друг подкидывает за раз. */
+export const IDEAS_SHOWN = 3;
 /** Города по порядку из данных игры. Первый в списке ближе всех к среднему по стране — он же берётся, когда выбора не было. */
 const CITIES = content.cities.map((c) => c.id);
 export const DEFAULT_CITY = CITIES[0];
@@ -95,6 +115,15 @@ export function reply(s: ChatState, raw: string): ChatState {
 
 /** Кнопки-ответы для текущего шага. */
 export function quickReplies(s: ChatState): QuickReply[] {
+  // Не знаешь, что придумать, — друг подкинет идею.
+  if (s.stage === 'idea') return [{ id: 'askIdeas', key: 'opening.me.askIdeas' }];
+  if (s.stage === 'pickTheme') return [...ideaThemes.map((id) => ({ id: `theme:${id}`, key: `new.themes.${id}` })), { id: 'theme:any', key: 'opening.me.anyTheme' }];
+  if (s.stage === 'pickIdea')
+    return [
+      ...(s.offers ?? []).map((o, i) => ({ id: `idea:${i}`, key: '', text: o.text })),
+      { id: 'moreIdeas', key: 'opening.me.moreIdeas' },
+      { id: 'ownIdea', key: 'opening.me.ownIdea' },
+    ];
   if (s.stage === 'name') return [{ id: 'skipName', key: 'opening.me.skipName' }];
   if (s.stage === 'pickType') return TYPES.map((id) => ({ id, key: `opening.type.${id}` }));
   if (s.stage === 'city') return CITIES.map((id) => ({ id, key: `cities.${id}.name` }));
@@ -119,13 +148,52 @@ function withType(s: ChatState, productType: ProductTypeId): ChatState {
 export function choose(s: ChatState, id: string): ChatState {
   const option = quickReplies(s).find((o) => o.id === id);
   if (!option) return s;
-  const me: Line = { from: 'me', key: option.key, ...(option.params ? { params: option.params } : {}) };
+  const me: Line = option.text !== undefined ? { from: 'me', text: option.text } : { from: 'me', key: option.key, ...(option.params ? { params: option.params } : {}) };
+  if (s.stage === 'idea') return say(s, 'pickTheme', me, ...friend('askTheme'));
+  if (s.stage === 'pickTheme') {
+    const theme = id === 'theme:any' ? null : (id.slice('theme:'.length) as IdeaThemeId);
+    return say({ ...s, ideaTheme: theme, offers: [] }, 'ideas', me, ...friend('lookingIdeas'));
+  }
+  if (s.stage === 'pickIdea') {
+    if (id === 'moreIdeas') return say(s, 'ideas', me, ...friend('lookingIdeas'));
+    if (id === 'ownIdea') return say({ ...s, offers: [] }, 'idea', me, ...friend('writeOwn'));
+    const offer = s.offers?.[Number(id.slice('idea:'.length))];
+    if (!offer) return s;
+    // Взятая идея — как будто игрок написал её сам; тип продукта и аудитория уже известны.
+    return say(
+      { ...s, idea: cleanIdea(offer.text), productType: offer.productType, audienceId: offer.audienceId, businessModel: offer.businessModel, picked: true, ...(offer.themeId ? { themeId: offer.themeId } : {}) },
+      'audience',
+      me,
+      liveLine('likeIt'),
+      ...friend('askAudience'),
+    );
+  }
   if (s.stage === 'name') return say({ ...s, name: '' }, 'thinking', me, ...friend('thinking'));
   if (s.stage === 'pickType') return say(withType(s, id as ProductTypeId), 'city', me, ...friend(`react.${id}`), ...askCity());
   // Друг отвечает тем, что известно о городе: его описание лежит рядом с данными городов.
   if (s.stage === 'city') return say({ ...s, cityId: id }, 'goal', me, { from: 'friend', key: `cities.${id}.note` }, ...friend('askGoal'));
   if (s.stage === 'goal') return say({ ...s, goal: id as GoalId }, 'done', me, ...friend(`goal.${id}`, 'bye', 'byeSleep'));
   return s;
+}
+
+/** Друг подобрал идеи — показывает их кнопками. Пусто — честно говорит, что не придумал, и ждёт своих слов. */
+export function offerIdeas(s: ChatState, offers: IdeaOffer[]): ChatState {
+  if (s.stage !== 'ideas') return s;
+  if (offers.length === 0) return say({ ...s, offers: [] }, 'idea', ...friend('noIdeas'));
+  return say({ ...s, offers: offers.slice(0, IDEAS_SHOWN) }, 'pickIdea', ...friend('ideasHere'));
+}
+
+/**
+ * Готовые идеи по теме: по возможности не те, что уже показаны. random — для повторяемых проверок.
+ * Нужны, когда нейросети нет или она не ответила.
+ */
+export function readyIdeas(theme: IdeaThemeId | null, shown: string[], random: () => number = Math.random): IdeaSeed[] {
+  const pool = ideaSeeds.filter((seed) => theme === null || seed.theme === theme);
+  const fresh = pool.filter((seed) => !shown.includes(seed.id));
+  const from = (fresh.length >= IDEAS_SHOWN ? fresh : pool).slice();
+  const out: IdeaSeed[] = [];
+  while (out.length < IDEAS_SHOWN && from.length > 0) out.push(from.splice(Math.floor(random() * from.length), 1)[0]!);
+  return out;
 }
 
 /**
@@ -135,13 +203,15 @@ export function choose(s: ChatState, id: string): ChatState {
 export function resolveIdea(s: ChatState, review: IdeaReviewLike | null): ChatState {
   if (s.stage !== 'thinking') return s;
   if (review) {
-    const next = { ...s, productType: review.productType, audienceId: review.audienceId, businessModel: review.businessModel };
+    // Идея из подсказки уже знает свой тип: разбор нейросети добавляет только сильные стороны и риски.
+    const next = s.picked ? s : { ...s, productType: review.productType, audienceId: review.audienceId, businessModel: review.businessModel };
     const lines: Line[] = [];
     if (review.strengths) lines.push(...friend('strong'), { from: 'friend', text: review.strengths });
     if (review.risks) lines.push(...friend('risk'), { from: 'friend', text: review.risks });
-    if (lines.length === 0) lines.push(...friend(`react.${review.productType}`));
+    if (lines.length === 0) lines.push(...friend(`react.${next.productType ?? review.productType}`));
     return say(next, 'city', ...lines, ...askCity());
   }
+  if (s.picked && s.productType) return say(s, 'city', ...friend(`react.${s.productType}`), ...askCity());
   const guess = analyzeIdea(story(s), ideaLexicon, content).productType;
   if (!guess) return say(s, 'pickType', ...friend('askType'));
   return say(withType(s, guess), 'city', ...friend(`react.${guess}`), ...askCity());
@@ -150,7 +220,7 @@ export function resolveIdea(s: ChatState, review: IdeaReviewLike | null): ChatSt
 /** Партия из переписки. Начальное число и обычное название приходят снаружи: логика остаётся повторяемой. */
 export function chatSetup(s: ChatState, seed: number, defaultName: string): NewGameSetup {
   const productType = s.productType ?? 'saas';
-  const themeId = themeForIdea(story(s), themeLexicon);
+  const themeId = s.themeId ?? themeForIdea(story(s), themeLexicon);
   return {
     seed,
     companyName: s.name || defaultName,

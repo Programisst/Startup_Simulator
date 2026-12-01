@@ -287,3 +287,18 @@
     animation: none;
   }
 }
+
+/* Идеи, которые подкинул друг: длинный текст — обычным шрифтом, во всю ширину, по одной в строке. */
+.ms-chip.idea {
+  flex: 1 1 100%;
+  max-width: 100%;
+  padding: 11px 14px;
+  font: 500 14px/1.4 Rubik, system-ui, sans-serif;
+  text-align: left;
+  white-space: normal;
+}
+.ms-quick.shown:has(.ms-chip.idea) {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
