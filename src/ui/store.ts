@@ -12,6 +12,13 @@ export const DAY_MS = 15000;
 
 interface Store {
   game: GameState | null;
+  /**
+   * Сколько денег прибавилось или ушло за прошлый игровой день — со всеми делами, покупками и заработками,
+   * а не только с расчётом дня. Считается по деньгам на начало и конец дня. null — дней ещё не было.
+   */
+  yesterday: { day: number; delta: number } | null;
+  /** Деньги на начало текущего дня */
+  dayStartCash: number;
   speed: Speed;
   screen: ScreenId;
   lastError: CommandError | null;
@@ -38,6 +45,8 @@ interface Store {
 
 export const useStore = create<Store>((set, get) => ({
   game: null,
+  yesterday: null,
+  dayStartCash: 0,
   speed: 0,
   screen: 'office',
   lastError: null,
@@ -53,7 +62,10 @@ export const useStore = create<Store>((set, get) => ({
   },
   restartTutorial: () => set({ tutorial: true }),
 
-  start: (setup) => set({ game: createGame(setup, content), speed: 0, screen: 'office', lastError: null, computerOpen: false, tutorial: !tutorialSeen(), financeSeen: false }),
+  start: (setup) => set(() => {
+    const game = createGame(setup, content);
+    return { game, yesterday: null, dayStartCash: game.cash, speed: 0 as Speed, screen: 'office' as ScreenId, lastError: null, computerOpen: false, tutorial: !tutorialSeen(), financeSeen: false };
+  }),
 
   dispatch: (cmd) => {
     const { game } = get();
@@ -68,7 +80,7 @@ export const useStore = create<Store>((set, get) => ({
     if (!game) return;
     const next = tick(game, content);
     if (next === game) return;
-    set({ game: next });
+    set((s) => ({ game: next, yesterday: { day: next.day, delta: next.cash - s.dayStartCash }, dayStartCash: next.cash }));
     // Автосохранение раз в игровой месяц и в конце партии.
     if (next.day % 30 === 0 || next.status !== 'running') saveGame(next);
   },
@@ -84,7 +96,7 @@ export const useStore = create<Store>((set, get) => ({
   load: () => {
     const game = loadGame();
     if (!game) return false;
-    set({ game, speed: 0, screen: 'office', lastError: null, computerOpen: false, tutorial: false });
+    set({ game, yesterday: null, dayStartCash: game.cash, speed: 0, screen: 'office', lastError: null, computerOpen: false, tutorial: false });
     return true;
   },
 

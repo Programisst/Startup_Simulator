@@ -11,7 +11,10 @@ interface ActionSpot {
   height: number;
 }
 
-export type HomeAction = 'window' | 'lamp' | 'boxes';
+export type HomeAction = 'window' | 'lamp' | 'boxes' | 'door';
+
+/** Дверь квартиры: у стены рядом с кухней. Подойти — выйти из дома по делам. */
+const HOME_DOOR = { target: { x: 38, y: 11 }, surface: { x: 38, y: 2 }, height: 30 };
 
 interface OfficeLayout {
   art: RoomArt;
@@ -31,7 +34,7 @@ export const officeLayouts: Record<IsometricOfficeId, OfficeLayout> = {
     coffee: homeArt.coffee,
     rest: homeArt.rest,
     breakPoints: [],
-    home: { pillow: homeArt.pillow, extras: homeArt.extras },
+    home: { pillow: homeArt.pillow, extras: { ...homeArt.extras, door: HOME_DOOR } },
   },
   coworking: {
     art: coworkingArt,
