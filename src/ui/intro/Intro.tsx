@@ -122,7 +122,8 @@ export function Intro({ hasSave, onDone, freeze }: IntroProps) {
       // Логотип в пикселях экрана: блоки слетаются на место, при полёте — разлетаются.
       // Логотип слева, на чистом небе; дом основателя и график — справа.
       const block = Math.max(3, Math.floor(Math.min((view.w * 0.4) / LOGO.w, (view.h * 0.2) / LOGO.h)));
-      const lx = Math.round(view.w * 0.3 - (LOGO.w * block) / 2);
+      const compact = view.w / (window.devicePixelRatio || 1) <= 740;
+      const lx = Math.round(view.w * (compact ? .5 : .3) - (LOGO.w * block) / 2);
       const ly = Math.round(view.h * 0.2);
       const scatter = easeOut(clamp01(fly / 0.18));
       if (scatter < 1) {
@@ -195,19 +196,23 @@ export function Intro({ hasSave, onDone, freeze }: IntroProps) {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || phase !== 'title') return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button,input,textarea,select,a,[contenteditable="true"]')) return;
       if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
         if (!uiShown) setUiShown(true);
         else start(hasSave ? 'continue' : 'new');
       }
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
-  }, [hasSave, start, uiShown]);
+  }, [hasSave, phase, start, uiShown]);
 
   return (
     <div className={`in-page${phase === 'flight' ? ' flying' : ''}`} onPointerDown={() => !uiShown && setUiShown(true)}>
       <canvas ref={canvasRef} className="in-stage" />
-      <div className={`in-ui${uiShown && phase === 'title' ? ' shown' : ''}`}>
+      <div className={`in-ui${uiShown && phase === 'title' ? ' shown' : ''}`} inert={!uiShown || phase !== 'title'}>
         <p className="in-tagline">{t('intro.tagline')}</p>
         <div className="in-buttons">
           <button type="button" className="in-btn primary" onClick={() => start('new')}>

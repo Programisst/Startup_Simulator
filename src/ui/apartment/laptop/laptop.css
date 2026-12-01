@@ -2616,3 +2616,59 @@ button.br-btn:not(.dim):hover,
 .lp-overlay.fullscreen .ed-code.scrollable { overflow: auto; }
 .lp-overlay.fullscreen .ed-code.scrollable .ed-code-inner { min-width: max(730px,100%); user-select: text; }
 .lp-overlay.fullscreen .ed-code.scrollable .ed-minimap, .lp-overlay.fullscreen .ed-code.scrollable .ed-scrollbar { display: none; }
+
+/* В игре размеры приложений совпадают с пикселями окна: текст не сжимается вместе с макетом. */
+.lp-overlay.fullscreen .os-company-zoom { width: 100%; height: 100%; transform: none; container-type: inline-size; }
+.lp-overlay.fullscreen .os-dock { gap: 4px; padding: 9px 4px; justify-content: space-around; }
+.lp-overlay.fullscreen .os-dock-item { flex: 1; max-width: 54px; min-width: 0; }
+.lp-overlay.fullscreen .os-dock-item svg { width: 100%; height: 100%; }
+.lp-overlay.fullscreen .os-menubar { font-family: var(--font-game); white-space: nowrap; }
+.lp-overlay.fullscreen .os-pill { left: 12px; right: 12px; bottom: 94px; width: fit-content; max-width: calc(100% - 24px); font-family: var(--font-game); }
+.lp-overlay.fullscreen .os-pill button { flex-shrink: 0; min-height: 36px; }
+.lp-overlay.fullscreen .br-content { overflow-x: auto; }
+.lp-overlay.fullscreen .pp { min-width: 900px; }
+
+@media (max-width: 1050px) {
+  .lp-overlay.fullscreen .os-menu-item,
+  .lp-overlay.fullscreen .os-status,
+  .lp-overlay.fullscreen .os-menubar > svg { display: none; }
+  .lp-overlay.fullscreen .ed-command { width: 35%; }
+}
+@media (max-width: 760px) {
+  .lp-overlay.fullscreen .ed-activity, .lp-overlay.fullscreen .ed-nav { display: none; }
+  .lp-overlay.fullscreen .ed-sidebar { width: 150px !important; }
+  .lp-overlay.fullscreen .ed-command { left: 100px; transform: none; width: calc(100% - 220px); }
+  .lp-overlay.fullscreen .ed-tabs { overflow-x: auto; }
+  .lp-overlay.fullscreen .ed-tab { flex-shrink: 0; }
+  .lp-overlay.fullscreen .ed-status { overflow: hidden; white-space: nowrap; }
+  .lp-overlay.fullscreen .br-tablist { right: 4px; overflow-x: auto; }
+  .lp-overlay.fullscreen .br-tab { flex-shrink: 0; width: 170px !important; }
+  .lp-overlay.fullscreen .ntp-center { left: 16px; right: 16px; }
+  .lp-overlay.fullscreen .ntp-search { width: 100%; }
+  .lp-overlay.fullscreen .sr-head { gap: 12px; padding: 16px 12px 12px; flex-wrap: wrap; }
+  .lp-overlay.fullscreen .sr-logo { width: auto; }
+  .lp-overlay.fullscreen .sr-box { width: 100%; order: 1; }
+  .lp-overlay.fullscreen .sr-tabs { padding-left: 12px; gap: 18px; overflow-x: auto; }
+  .lp-overlay.fullscreen .sr-body { box-sizing: border-box; width: 100%; padding: 16px 12px; }
+  .lp-overlay.fullscreen .ar-top { padding: 16px 12px; }
+  .lp-overlay.fullscreen .ar-top nav { display: none; }
+  .lp-overlay.fullscreen .ar-body { width: auto; padding: 24px 16px 80px; }
+  .lp-overlay.fullscreen .ar-body h1 { font-size: 28px; }
+  .lp-overlay.fullscreen .er-box { width: auto; margin: 60px 24px 0; }
+}
+@media (max-width: 480px) {
+  .lp-overlay.fullscreen .lp-corner { left: 6px; right: 6px; gap: 6px; top: 8px; }
+  .lp-overlay.fullscreen .lm-speed button { width: 32px; height: 40px; }
+  .lp-overlay.fullscreen .lm-save { padding: 0 8px; }
+  .lp-overlay.fullscreen .lp-hint { flex: 1; min-width: 0; padding: 4px 6px; font-size: 11px; line-height: 1.3; }
+  .lp-overlay.fullscreen .lp-hint kbd { padding: 3px; margin-right: 4px; min-width: 0; }
+  .lp-overlay.fullscreen .ed-sidebar { width: 116px !important; }
+  .lp-overlay.fullscreen .ed-title-tools > svg { display: none; }
+  .lp-overlay.fullscreen .ed-command { width: calc(100% - 160px); }
+  .lp-overlay.fullscreen .ed-crumbs { overflow: hidden; white-space: nowrap; }
+  .lp-overlay.fullscreen .br-toolbar > span { display: none; }
+  .lp-overlay.fullscreen .br-omnibox { min-width: 0; padding: 0 10px; margin: 0; }
+  .lp-overlay.fullscreen .ntp-search { font-size: 14px; gap: 8px; }
+  .lp-overlay.fullscreen .ntp-placeholder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lp-overlay.fullscreen .ntp-ai { display: none; }
+}
