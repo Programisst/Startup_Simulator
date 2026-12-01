@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { aiAnalyzeIdea, aiFriend, aiSuggestIdeas } from '../../ai/client';
 import type { NewGameSetup } from '../../core';
 import { RoomGuard } from '../office/GameRoom';
-import { chatSetup, choose, IDEAS_SHOWN, offerIdeas, pendingLive, readyIdeas, reply, resolveIdea, settleLive, startChat, type IdeaOffer } from './chat';
+import { chatSetup, choose, fallbackOptions, IDEAS_SHOWN, offerIdeas, pendingLive, readyIdeas, reply, resolveIdea, settleLive, startChat, type IdeaOffer } from './chat';
 import { Messenger } from './Messenger';
 
 const IsometricOffice = lazy(() => import('../isometric/IsometricOffice').then((m) => ({ default: m.IsometricOffice })));
@@ -74,16 +74,28 @@ export function Opening({ onStart }: { onStart: (setup: NewGameSetup) => void })
     if (live === null) return;
     let alive = true;
     const s = chatRef.current;
+    const line = s.lines[live]!;
     const said = s.lines.slice(0, live);
-    const message = [...said].reverse().find((l) => l.from === 'me')?.text ?? '';
+    // Последняя реплика игрока: свой текст или нажатая кнопка (её подпись).
+    const mine = [...said].reverse().find((l) => l.from === 'me');
+    const message = mine?.text ?? (mine?.key ? t(mine.key) : '');
     const history = said.slice(0, -1).map((l) => ({ from: l.from === 'me' ? ('player' as const) : ('friend' as const), text: l.text ?? t(l.key ?? '') }));
+    const facts = ['It is the evening before the founder starts working on the startup full time.'];
+    // Друг должен помнить, что идею предложил он сам, — иначе скажет «сам же придумал».
+    if (s.picked) facts.push('You (the friend) suggested this idea yourself a minute ago, and the founder picked it from your suggestions. Do not say the founder came up with it.');
+    if (s.audienceText) facts.push(`Who will pay, in the founder's words: ${s.audienceText}`);
     void aiFriend({
       lang: i18n.language === 'en' ? 'en' : 'ru',
-      company: { name: s.name, idea: s.idea, facts: ['It is the evening before the founder starts working on the startup full time.'] },
+      company: { name: s.name, idea: s.idea, facts },
       history,
       message,
-    }).then((text) => {
-      if (alive) setChat((c) => settleLive(c, live, text));
+      ...(line.ask ? { ask: line.ask } : {}),
+      mode: line.help ? 'help' : 'react',
+    }).then((answer) => {
+      if (!alive) return;
+      // Нейросеть не ответила или не дала вариантов — готовые: аудитории типа продукта или названия из слогов.
+      const options = answer?.options.length ? answer.options : line.ask ? fallbackOptions(chatRef.current, line.ask, (id) => t(`audiences.${id}`)) : [];
+      setChat((c) => settleLive(c, live, answer?.reply ?? null, options));
     });
     return () => {
       alive = false;
