@@ -15,7 +15,8 @@ import './newgame.css';
 
 const TYPES = Object.keys(content.productTypes) as ProductTypeId[];
 const MODELS: BusinessModel[] = ['subscription', 'ads', 'oneTime', 'commission'];
-const DIFFICULTIES: DifficultyId[] = ['easy', 'normal', 'hard'];
+/** Все начинают в равных условиях: стартовые деньги и расходы одни для всех. */
+const difficulty: DifficultyId = 'normal';
 const GOALS: GoalId[] = ['profit', 'valuation', 'sandbox'];
 const IDEAS_SHOWN = 3;
 
@@ -74,7 +75,6 @@ export function NewGame() {
   const alive = useRef(true);
   const ideaRef = useRef('');
   const [name, setName] = useState('');
-  const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
   // Город по умолчанию — первый в списке; игрок меняет его ниже.
   const [cityId, setCityId] = useState<string>(content.cities[0]?.id ?? '');
   const [goal, setGoal] = useState<GoalId>('profit');
@@ -377,14 +377,6 @@ export function NewGame() {
 
         <section>
           <h2>{t('new.difficulty')}</h2>
-          <div className="ng-tabs">
-            {DIFFICULTIES.map((id) => (
-              <button key={id} className={id === difficulty ? 'ng-tab on' : 'ng-tab'} onClick={() => setDifficulty(id)}>
-                <b>{t(`difficulties.${id}`)}</b>
-                <small>{t(`new.difficultyHint.${id}`)}</small>
-              </button>
-            ))}
-          </div>
           <p className="ng-receipt">
             {t('new.difficultyInfo', {
               cash: money(diff.startCash),

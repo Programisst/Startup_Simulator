@@ -4,7 +4,7 @@
 
 import { featuresOf } from './features';
 import { overload } from './formulas';
-import { canPolishByTyping, coffeeActive, coffeeReady, energyFactor, energyOf, focusOf, founderWorkPerDay, typedTodayOf } from './founder';
+import { taskForTyping, coffeeActive, coffeeReady, energyFactor, energyOf, focusOf, founderWorkPerDay, typedTodayOf } from './founder';
 import { officeIndex, officeOf } from './office';
 import { driverOf, motivationTarget, seatsOf, teamOf, teamWorkPerDay } from './team';
 import type { DriverId, EmployeeRole, GameContent, GameState, Task, TraitId } from './types';
@@ -84,6 +84,8 @@ export interface RoomFounder {
   typedCap: number;
   /** Задач нет, но набор кода не пропадёт: первое же нажатие начнёт улучшение продукта */
   typingStartsPolish: boolean;
+  /** Задач нет: что начнёт первое же нажатие в редакторе — функцию (и какую) или улучшение продукта. null — задача уже есть или работать нельзя */
+  typingStarts: { kind: 'feature' | 'polish'; featureId: string | null } | null;
 }
 
 /** Сотрудник глазами сцены: кто он, где сидит, чем занят и в каком настроении. */
@@ -150,6 +152,12 @@ function activityOf(s: GameState): FounderActivity {
   if (s.tasks.length > 0) return 'building';
   if (s.sideJobShare > 0) return 'sideJob';
   return 'idle';
+}
+
+function typingStarts(s: GameState, content: GameContent): { kind: 'feature' | 'polish'; featureId: string | null } | null {
+  const task = taskForTyping(s, content);
+  if (!task) return null;
+  return task.kind === 'feature' ? { kind: 'feature', featureId: task.featureId } : { kind: 'polish', featureId: null };
 }
 
 function taskCost(task: Task, s: GameState, content: GameContent): number {
@@ -245,7 +253,8 @@ export function roomView(s: GameState, content: GameContent): RoomView {
       focusBoost: content.config.founder.focusBonus * focusOf(s),
       typedBoost: typedTodayOf(s),
       typedCap: content.config.founder.typeBonusCap,
-      typingStartsPolish: canPolishByTyping(s, content),
+      typingStartsPolish: taskForTyping(s, content)?.kind === 'polish',
+      typingStarts: typingStarts(s, content),
     },
     alerts: {
       cashNegative,

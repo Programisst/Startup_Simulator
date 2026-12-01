@@ -22,7 +22,9 @@ export interface BrowserTab extends Page {
 }
 
 /** Куда сейчас идут нажатия клавиш. */
-export type Focus = 'editor' | 'terminal' | 'omnibox' | 'ntp' | 'srbox' | null;
+export type Focus = 'editor' | 'terminal' | 'omnibox' | 'ntp' | 'srbox' | 'edsearch' | 'quick' | 'commit' | null;
+/** Что открыто в боковой панели редактора: файлы, поиск, изменения, тесты, расширения. */
+export type EditorView = 'files' | 'search' | 'git' | 'run' | 'ext';
 export type WindowState = 'open' | 'min' | 'closed';
 
 export interface LaptopState {
@@ -48,6 +50,23 @@ export interface LaptopState {
   terminal: TermLine[];
   termInput: string;
   termRunning: boolean;
+  /** Боковая панель редактора: какой раздел открыт и видна ли она */
+  edView: EditorView;
+  sidebarOpen: boolean;
+  /** Поиск по проекту */
+  edQuery: string;
+  /** Вкладка нижней панели: 0 проблемы, 1 вывод, 2 отладка, 3 терминал, 4 порты */
+  edPanel: number;
+  /** Быстрое открытие файла по имени */
+  quickOpen: boolean;
+  quickQuery: string;
+  outlineOpen: boolean;
+  /** Изменения: какие файлы ещё не зафиксированы, текст сообщения и сколько коммитов сделано */
+  uncommitted: boolean[];
+  commitMsg: string;
+  commits: number;
+  /** Установленные расширения — по номерам в списке */
+  extOn: number[];
 
   tabs: BrowserTab[];
   activeTab: number;
@@ -99,6 +118,17 @@ export function initialState(): LaptopState {
     terminal: [],
     termInput: '',
     termRunning: false,
+    edView: 'files',
+    sidebarOpen: true,
+    edQuery: '',
+    edPanel: 3,
+    quickOpen: false,
+    quickQuery: '',
+    outlineOpen: false,
+    uncommitted: PROJECT_FILES.map((f) => !f.static),
+    commitMsg: '',
+    commits: 0,
+    extOn: [0, 1],
     tabs: [newTab(1)],
     activeTab: 1,
     omnibox: '',

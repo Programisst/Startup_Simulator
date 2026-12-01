@@ -2672,3 +2672,169 @@ button.br-btn:not(.dim):hover,
   .lp-overlay.fullscreen .ntp-placeholder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lp-overlay.fullscreen .ntp-ai { display: none; }
 }
+
+/* Рабочий редактор: значки слева переключают боковую панель, поля ввода, поиск, изменения, тесты, расширения. */
+button.ed-act,
+button.ed-command,
+button.ed-side-section,
+button.ed-panel-tab {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  font: inherit;
+  box-shadow: none;
+  border-radius: 0;
+  cursor: pointer;
+}
+button.ed-act:hover {
+  color: #d7d7d7;
+}
+button.ed-command {
+  color: inherit;
+}
+button.ed-command:hover {
+  filter: brightness(1.25);
+}
+button.ed-side-section {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+}
+button.ed-panel-tab {
+  color: #8c8c8c;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 0 2px 4px;
+  border-bottom: 1px solid transparent;
+}
+button.ed-panel-tab:hover {
+  color: #d7d7d7;
+}
+button.ed-panel-tab.active {
+  color: #e7e7e7;
+  border-bottom-color: #e7e7e7;
+}
+.ed-view {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 10px 10px;
+  overflow: hidden;
+}
+.ed-view .ed-row {
+  flex: none;
+  padding-right: 4px;
+}
+.ed-field {
+  min-height: 26px;
+  padding: 4px 8px;
+  background: #3c3c3c;
+  border: 1px solid #3c3c3c;
+  border-radius: 2px;
+  color: #d4d4d4;
+  font-size: 13px;
+  line-height: 16px;
+  cursor: text;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ed-field.focused {
+  border-color: #0078d4;
+}
+.ed-field-ph {
+  color: #8c8c8c;
+}
+.ed-note {
+  color: #9d9d9d;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.ed-button {
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  padding: 6px 10px;
+  background: #0078d4;
+  color: #fff;
+  font: 500 13px/1 inherit;
+  box-shadow: none;
+  cursor: pointer;
+}
+.ed-button:hover:not(:disabled) {
+  background: #1a86dd;
+}
+.ed-button:disabled {
+  background: #3c3c3c;
+  color: #8c8c8c;
+  cursor: default;
+}
+.ed-button.small {
+  padding: 4px 8px;
+  font-size: 11px;
+  background: #3c3c3c;
+  color: #d4d4d4;
+}
+.ed-button.small.on {
+  background: #264f36;
+  color: #9fe0b6;
+}
+.ed-result {
+  width: 100%;
+  min-height: 22px;
+  padding-left: 4px;
+}
+.ed-result-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #8c8c8c;
+  font-size: 12px;
+  text-align: left;
+}
+.ed-outline {
+  padding: 0 0 6px 22px;
+}
+.ed-outline-row .ed-sym {
+  color: #b180d7;
+  display: inline-flex;
+}
+.ed-ext {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid #2b2b2b;
+}
+.ed-ext b {
+  display: block;
+  color: #e0e0e0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ed-ext span {
+  display: block;
+  color: #9d9d9d;
+  font-size: 11px;
+  white-space: normal;
+}
+.ed-quick {
+  position: absolute;
+  z-index: 30;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 470px;
+  padding: 6px;
+  background: #252526;
+  border: 1px solid #454545;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px #0009;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

@@ -1,8 +1,8 @@
 // Действия на экране ноутбука. Их вызывают и мышь с клавиатурой игрока, и «режиссёр»,
 // поэтому компьютер ведёт себя одинаково, кто бы за ним ни сидел.
-import { advanceCode, navigateFromInput, repairPrefix, runCommand, type Nav, type SearchResult } from './logic';
+import { advanceCode, matchFiles, navigateFromInput, repairPrefix, runCommand, searchProject, type Nav, type SearchResult } from './logic';
 import { foldersOf, PROJECT_FILES, testRunOutput, WRITTEN_FILES } from './project';
-import { initialTexts, newTab, type AppId, type BrowserTab, type Focus, type LaptopStore, type Page } from './store';
+import { initialTexts, newTab, type AppId, type BrowserTab, type EditorView, type Focus, type LaptopStore, type Page } from './store';
 
 const SCROLL_LIMIT: Record<string, number> = { product: 420, results: 700, article: 620 };
 
@@ -132,6 +132,7 @@ export class Actions {
     this.store.set((st) => ({
       texts: st.texts.map((t, i) => (i === st.fileIndex ? next : t)),
       dirty: st.dirty.map((d, i) => (i === st.fileIndex ? true : d)),
+      uncommitted: st.uncommitted.map((d, i) => (i === st.fileIndex ? true : d)),
       typo: false,
       suggest: null,
       keystroke: st.keystroke + 1,
@@ -144,7 +145,82 @@ export class Actions {
   }
 
   toggleTerminal(open = !this.s.terminalOpen): void {
-    this.store.set({ terminalOpen: open, focus: open ? 'terminal' : 'editor' });
+    this.store.set({ terminalOpen: open, edPanel: 3, focus: open ? 'terminal' : 'editor' });
+  }
+
+  // ——— Боковая панель редактора ———
+
+  /** Значок слева: открыть раздел; повторное нажатие на открытый раздел прячет боковую панель. */
+  setEditorView(view: EditorView): void {
+    const s = this.s;
+    const hide = s.sidebarOpen && s.edView === view;
+    const focus: Focus = hide ? 'editor' : view === 'search' ? 'edsearch' : view === 'git' ? 'commit' : 'editor';
+    this.store.set({ edView: view, sidebarOpen: !hide, quickOpen: false, focus });
+  }
+
+  toggleSidebar(): void {
+    this.store.set((s) => ({ sidebarOpen: !s.sidebarOpen }));
+  }
+
+  toggleOutline(): void {
+    this.store.set((s) => ({ outlineOpen: !s.outlineOpen }));
+  }
+
+  /** Вкладка нижней панели; печатать можно только в терминале. */
+  setEditorPanel(index: number): void {
+    this.store.set({ terminalOpen: true, edPanel: index, focus: index === 3 ? 'terminal' : 'editor' });
+  }
+
+  /** Открыть первое найденное в поиске по проекту. */
+  openSearchResult(file: number): void {
+    this.openFile(file);
+    this.store.set({ focus: 'editor' });
+  }
+
+  openQuick(): void {
+    this.store.set({ quickOpen: true, quickQuery: '', focus: 'quick' });
+  }
+
+  closeQuick(): void {
+    if (this.s.quickOpen) this.store.set({ quickOpen: false, focus: 'editor' });
+  }
+
+  /** Быстрое открытие: первый файл, подходящий под набранное. */
+  quickEnter(): void {
+    const first = matchFiles(PROJECT_FILES.map((f) => f.name), this.s.quickQuery)[0];
+    this.store.set({ quickOpen: false, quickQuery: '' });
+    if (first !== undefined) this.openFile(first);
+    else this.store.set({ focus: 'editor' });
+  }
+
+  /** Запустить тесты проекта: тот же прогон, что и по команде в терминале. */
+  runTests(): void {
+    if (this.s.termRunning) return;
+    this.store.set({ terminalOpen: true, edPanel: 3, termInput: 'npm test' });
+    this.terminalEnter();
+    this.store.set({ focus: 'editor' });
+  }
+
+  /** Зафиксировать изменения: файлы сохраняются, список изменений пустеет, в терминале остаётся запись. */
+  commit(fallbackMessage: string): void {
+    const s = this.s;
+    const files = s.uncommitted.filter(Boolean).length;
+    if (files === 0) return;
+    const message = s.commitMsg.trim() || fallbackMessage;
+    const hash = (0x3fa9c1 + s.commits * 0x9e37 + message.length * 131).toString(16).slice(0, 7);
+    this.store.set({
+      uncommitted: s.uncommitted.map(() => false),
+      dirty: s.dirty.map(() => false),
+      savedAt: Date.now(),
+      commitMsg: '',
+      commits: s.commits + 1,
+      terminal: [...s.terminal, { text: `founder@laptop pulse-app % git commit -am "${message}"`, tone: 'prompt' as const }, { text: `[main ${hash}] ${message}`, tone: 'ok' as const }, { text: ` ${files} files changed`, tone: 'muted' as const }].slice(-80),
+      focus: 'editor',
+    });
+  }
+
+  toggleExtension(index: number): void {
+    this.store.set((s) => ({ extOn: s.extOn.includes(index) ? s.extOn.filter((i) => i !== index) : [...s.extOn, index] }));
   }
 
   terminalEnter(): void {
@@ -292,6 +368,9 @@ export class Actions {
     const mod = e.metaKey || e.ctrlKey;
     if (mod) {
       if (e.code === 'KeyS' && s.app === 'editor') this.save();
+      else if (e.code === 'KeyP' && s.app === 'editor') this.openQuick();
+      else if (e.code === 'KeyF' && s.app === 'editor') this.setEditorView('search');
+      else if (e.code === 'KeyB' && s.app === 'editor') this.toggleSidebar();
       else if (e.code === 'Backquote' && s.app === 'editor') this.toggleTerminal();
       else if (e.code === 'KeyT' && s.app === 'browser') this.newTab();
       else if (e.code === 'KeyL' && s.app === 'browser') this.focusOmnibox();
@@ -303,7 +382,8 @@ export class Actions {
     }
 
     const printable = e.key.length === 1;
-    const field = s.focus === 'omnibox' ? 'omnibox' : s.focus === 'ntp' ? 'ntpSearch' : s.focus === 'srbox' ? 'srInput' : s.focus === 'terminal' ? 'termInput' : null;
+    const field =
+      s.focus === 'omnibox' ? 'omnibox' : s.focus === 'ntp' ? 'ntpSearch' : s.focus === 'srbox' ? 'srInput' : s.focus === 'terminal' ? 'termInput' : s.focus === 'edsearch' ? 'edQuery' : s.focus === 'quick' ? 'quickQuery' : s.focus === 'commit' ? 'commitMsg' : null;
     if (field) {
       if (printable) {
         this.store.set((st) => {
@@ -317,7 +397,12 @@ export class Actions {
         });
       } else if (e.key === 'Enter') {
         if (field === 'termInput') this.terminalEnter();
-        else this.navigate(s[field]);
+        else if (field === 'quickQuery') this.quickEnter();
+        else if (field === 'commitMsg') this.commit(s.commitMsg.trim() || 'wip');
+        else if (field === 'edQuery') {
+          const first = searchProject(s.texts, s.edQuery)[0];
+          if (first) this.openSearchResult(first.file);
+        } else this.navigate(s[field]);
       } else return false;
       return true;
     }

@@ -3,7 +3,7 @@
 
 import { clamp } from './formulas';
 import { featuresOf } from './features';
-import type { FounderConfig, GameConfig, GameContent, GameState } from './types';
+import type { FounderConfig, GameConfig, GameContent, GameState, Task } from './types';
 
 /** Силы основателя; в старых сохранениях поля нет — считаем, что он полон сил. */
 export const energyOf = (s: GameState): number => s.energy ?? 100;
@@ -20,11 +20,17 @@ export const focusOf = (s: GameState): number => clamp(s.focus ?? 0, 0, 1);
 /** Какую долю дневной работы игрок уже добавил набором кода сегодня (0 — ещё не печатал). */
 export const typedTodayOf = (s: GameState): number => (s.typedDay === s.day ? (s.typedToday ?? 0) : 0);
 
-/** Очередь пуста, но основа продукта готова: набор кода игроком начнёт улучшение продукта. */
-export function canPolishByTyping(s: GameState, content: GameContent): boolean {
-  if (s.tasks.length > 0 || s.resting || s.status !== 'running') return false;
-  const core = featuresOf(s, content).find((f) => f.core);
-  return !core || s.doneFeatures.includes(core.id);
+/**
+ * Какую задачу начнёт набор кода, если очередь пуста: игроку не нужно идти в «Продукт», чтобы работа пошла.
+ * Сначала основа продукта, затем следующая несделанная функция по списку, а когда готово всё — улучшение продукта.
+ * null — задача уже есть или работать сейчас нельзя.
+ */
+export function taskForTyping(s: GameState, content: GameContent): Task | null {
+  if (s.tasks.length > 0 || s.resting || s.status !== 'running') return null;
+  const defs = featuresOf(s, content);
+  const core = defs.find((f) => f.core);
+  const next = core && !s.doneFeatures.includes(core.id) ? core : defs.find((f) => !s.doneFeatures.includes(f.id));
+  return next ? { kind: 'feature', featureId: next.id, progress: 0 } : { kind: 'polish', progress: 0 };
 }
 
 export const coffeeActive = (s: GameState): boolean => (s.coffeeUntilDay ?? -1) > s.day;
