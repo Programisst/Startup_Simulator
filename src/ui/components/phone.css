@@ -66,6 +66,10 @@
   .layout.room-mode[data-coach=goToComputer] .ph { padding-block: 22px 6px; }
   .layout.room-mode[data-coach=goToComputer] .ph-head { padding-block: 5px; }
 }
+@media (max-width: 760px) and (orientation: portrait) {
+  /* На узком экране у программы сверху остаётся место для разделов. */
+  .layout.at-computer .ph { max-height: calc(100dvh - 220px); }
+}
 /* Динамик и кнопки громкости на боку */
 .ph::before {
   content: '';
