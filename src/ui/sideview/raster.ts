@@ -6,7 +6,9 @@ import bedUrl from './bed.webp?inline';
 import coffeeUrl from './coffee.webp?inline';
 import sleepUrl from './sleep.webp?inline';
 import workingUrl from './working.webp?inline';
-import { AvatarPainter } from '../avatar/paint';
+import studioUrl from '../avatar/pixel-studio.webp?inline';
+import { findNeck } from '../avatar/neck';
+import { ACTOR_FOOT, ACTOR_PIXEL, AvatarPainter } from '../avatar/paint';
 import { DEFAULT_APPEARANCE, type AvatarAppearance } from '../avatar/model';
 import { SPOTS, type Point, type SideMotion } from './motion';
 
@@ -17,7 +19,7 @@ export const TARGETS = {
   bed: { x: 150, y: 490, w: 320, h: 230 },
 };
 type Rect = { x: number; y: number; w: number; h: number };
-type Frame = { rect: Rect; foot: Point; head: Point };
+type Frame = { rect: Rect; foot: Point; head: Point; neck: Point };
 type Atlas = { image: HTMLImageElement; frames: Frame[]; scale: number };
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const smooth = (value: number) => { const t = clamp(value); return t * t * (3 - 2 * t); };
@@ -63,7 +65,9 @@ function atlas(image: HTMLImageElement, columns = 4, rows = 2): Atlas {
       }
       registration = { x: (footLeft + footRight) / 2 - left, y: y1 - top };
     }
-    frames.push({ rect: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, foot: { x: left + registration.x, y: top + registration.y }, head: { x: (headLeft + headRight) / 2, y: y0 + 50 } });
+    const rect = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    const neck = findNeck(pixels, image.width, rect, (headLeft + headRight) / 2);
+    frames.push({ neck, rect: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, foot: { x: left + registration.x, y: top + registration.y }, head: { x: neck.x, y: y0 + (neck.y - y0) * .43 } });
   }
   return { image, frames, scale: 300 / frames[0]!.rect.h };
 }
@@ -81,17 +85,13 @@ function drawSequence(context: CanvasRenderingContext2D, art: Atlas, frame: numb
     const sprite = art.frames[index!]!;
     const box = sprite.rect, origin = sprite[anchor];
     context.globalAlpha = opacity * alpha!;
-    const left = (box.x - origin.x) * art.scale, top = (box.y - origin.y) * art.scale;
-    const neck = { x: (sprite.head.x - origin.x) * art.scale, y: (box.y + 125 - origin.y) * art.scale };
-    context.save();
     if (painter) {
-      context.beginPath(); context.rect(left - 10, top - 10, box.w * art.scale + 20, box.h * art.scale + 20);
-      context.rect((sprite.head.x - 83 - origin.x) * art.scale, top - 2, 166 * art.scale, 127 * art.scale);
-      context.clip('evenodd');
+      const actor = painter.actor(art.image, appearance, { rect: box, foot: sprite.foot, neck: sprite.neck, scale: art.scale }, headView);
+      const anchorX = ACTOR_FOOT.x + (origin.x - sprite.foot.x) * art.scale / ACTOR_PIXEL, anchorY = ACTOR_FOOT.y + (origin.y - sprite.foot.y) * art.scale / ACTOR_PIXEL;
+      context.drawImage(actor, -anchorX * ACTOR_PIXEL, -anchorY * ACTOR_PIXEL, actor.width * ACTOR_PIXEL, actor.height * ACTOR_PIXEL);
+    } else {
+      context.drawImage(art.image, box.x, box.y, box.w, box.h, (box.x - origin.x) * art.scale, (box.y - origin.y) * art.scale, box.w * art.scale, box.h * art.scale);
     }
-    context.drawImage(painter ? painter.body(art.image, appearance) : art.image, box.x, box.y, box.w, box.h, left, top, box.w * art.scale, box.h * art.scale);
-    context.restore();
-    painter?.head(context, appearance, neck, 125 * art.scale, headView);
   }
   context.restore();
 }
@@ -113,13 +113,14 @@ function coffeeFrame(progress: number): number {
 }
 
 async function buildRaster() {
-  const [background, chairImage, walkImage, seatImage, bedImage, coffeeImage, sleepingImage, workingImage] = await Promise.all([
-    load(backgroundUrl), load(chairUrl), load(walkUrl), load(seatUrl), load(bedUrl), load(coffeeUrl), load(sleepUrl), load(workingUrl),
+  const [background, chairImage, walkImage, seatImage, bedImage, coffeeImage, sleepingImage, workingImage, studioImage] = await Promise.all([
+    load(backgroundUrl), load(chairUrl), load(walkUrl), load(seatUrl), load(bedUrl), load(coffeeUrl), load(sleepUrl), load(workingUrl), load(studioUrl),
   ]);
   const chair = atlas(chairImage, 1, 1);
   const chairBox = chair.frames[0]!.rect;
   const chairWidth = chairBox.w / chairBox.h * 190;
   const walk = atlas(walkImage), seat = atlas(seatImage), bed = atlas(bedImage), coffee = atlas(coffeeImage);
+  const studio = atlas(studioImage, 2, 2);
   const painter = new AvatarPainter();
   await painter.prepare(DEFAULT_APPEARANCE);
   const draw = (context: CanvasRenderingContext2D, motion: SideMotion, time: number, evening: boolean, reduced: boolean, appearance: AvatarAppearance = DEFAULT_APPEARANCE) => {
@@ -129,12 +130,12 @@ async function buildRaster() {
     const bedCover = pose === 'sleeping' ? 1 : pose === 'lyingDown' ? smooth((progress - .5) / .5) : 0;
     if (bedCover) {
       paintBed(context, painter.scene(sleepingImage, background, appearance, 'sleep'), bedCover);
-      context.save(); context.globalAlpha = bedCover; context.translate(253, 548); context.rotate(-.30); painter.head(context, appearance, { x: 0, y: 0 }, 96, 5, true); context.restore();
+      context.save(); context.globalAlpha = bedCover; context.translate(245, 538); context.rotate(-.17); painter.head(context, appearance, { x: 0, y: 0 }, 92, 5, true); context.restore();
     }
 
     const chairOut = motion.chairOut;
-    const chairX = 1240 - chairWidth / 2 - chairOut * 30;
-    const chairY = 505 + chairOut * 45;
+    const chairX = 1185 - chairWidth / 2 - chairOut * 30;
+    const chairY = 480 + chairOut * 45;
     const drawChair = () => context.drawImage(chairImage, chairBox.x, chairBox.y, chairBox.w, chairBox.h, chairX, chairY, chairWidth, 190);
     drawChair();
 
@@ -148,12 +149,12 @@ async function buildRaster() {
       const amount = pose === 'sitting' ? 1 : pose === 'sittingDown' ? progress : 1 - progress;
       drawSequence(context, seat, amount * 7, at, 1, 'foot', 1, painter, appearance);
     } else if (pose === 'sittingOnBed') {
-      drawSequence(context, bed, progress * 2, at, 1, 'foot', 1, painter, appearance);
+      drawSequence(context, bed, progress * 2, at, 1, 'foot', 1, painter, appearance, 1);
     } else if (pose === 'lyingDown') {
       const seated = bed.frames[2]!;
       const fromHead = { x: SPOTS.bed.entry.x + (seated.head.x - seated.foot.x) * bed.scale, y: SPOTS.bed.entry.y + (seated.head.y - seated.foot.y) * bed.scale };
       const head = mix(fromHead, { x: 230, y: 495 }, smooth(progress));
-      drawSequence(context, bed, 2 + progress * 5, head, 1, 'head', 1 - bedCover, painter, appearance, progress > .6 ? 7 : 0);
+      drawSequence(context, bed, 2 + progress * 5, head, 1, 'head', 1 - bedCover, painter, appearance, progress > .6 ? 7 : 1);
     } else if (pose === 'brewing') {
       drawSequence(context, coffee, progress < .35 ? progress / .35 * 2 : 2 + smooth((progress - .8) / .2), at, -1, 'foot', 1, painter, appearance);
     } else if (pose === 'drinking') {
@@ -162,11 +163,7 @@ async function buildRaster() {
       drawSequence(context, seat, 0, at, motion.facing, 'foot', 1, painter, appearance);
     }
 
-    // Стол и спинка перекрывают только находящиеся за ними части сидящего человека.
-    if (['sitting', 'sittingDown', 'standingUp'].includes(pose)) {
-      context.drawImage(background, 1085, 490, 465, 37, 1085, 490, 465, 37);
-      context.save(); context.beginPath(); context.rect(chairX, chairY, chairWidth, 93); context.clip(); drawChair(); context.restore();
-    }
+    // Герой подходит с ближней стороны стола: столешница и спинка не режут его торс.
     const working = pose === 'sitting' ? 1 : pose === 'sittingDown' ? smooth((progress - .72) / .28) : pose === 'standingUp' ? 1 - smooth(progress / .28) : 0;
     if (working) {
       context.save(); context.globalAlpha = working;
@@ -201,7 +198,14 @@ async function buildRaster() {
   return {
     draw,
     prepareAppearance: (appearance: AvatarAppearance) => painter.prepare(appearance),
-    portrait: (context: CanvasRenderingContext2D, appearance: AvatarAppearance, neck: Point, height: number) => painter.head(context, appearance, neck, height, 2),
+    portrait: (context: CanvasRenderingContext2D, appearance: AvatarAppearance, neck: Point, height: number) => {
+      const index = appearance.gender === 'female' ? 2 : 0, frame = studio.frames[index]!;
+      const headHeight = (frame.neck.y - frame.rect.y) * studio.scale;
+      const zoom = height / headHeight;
+      context.save(); context.imageSmoothingEnabled = false; context.translate(neck.x, neck.y); context.scale(zoom, zoom);
+      const foot = { x: (frame.foot.x - frame.neck.x) * studio.scale, y: (frame.foot.y - frame.neck.y) * studio.scale };
+      drawSequence(context, studio, index, foot, 1, 'foot', 1, painter, appearance, 2); context.restore();
+    },
   };
 }
 

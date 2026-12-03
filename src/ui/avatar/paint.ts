@@ -1,18 +1,15 @@
-import maleShort from './male_short.webp?inline';
-import maleCurls from './male_curls.webp?inline';
-import maleBob from './male_bob.webp?inline';
-import maleLong from './male_long.webp?inline';
-import femaleShort from './female_short.webp?inline';
-import femaleCurls from './female_curls.webp?inline';
-import femaleBob from './female_bob.webp?inline';
-import femaleLong from './female_long.webp?inline';
+import headsUrl from './pixel-heads.webp?inline';
 import { PALETTES, type AvatarAppearance } from './model';
+import { HEAD_COLORS, headInk, headPalette, tint, type HeadInk } from './pixelPalette';
 
-const URLS = { male: { short: maleShort, curls: maleCurls, bob: maleBob, long: maleLong }, female: { short: femaleShort, curls: femaleCurls, bob: femaleBob, long: femaleLong } };
 type RGB = [number, number, number];
 type Rect = { x: number; y: number; w: number; h: number };
-type HeadSource = { canvas: HTMLCanvasElement; frames: Rect[]; necks: { x: number; y: number }[]; skinMask: Uint8ClampedArray };
-const headSources = new Map<string, Promise<HeadSource>>();
+type Point = { x: number; y: number };
+const W = 96, H = 88, NECK = { x: 48, y: 80 }, CROWN = 8;
+export const ACTOR_PIXEL = 1.5;
+export const ACTOR_FOOT = { x: 128, y: 232 };
+type HeadFrame = { ink: HeadInk[]; raw: Uint8ClampedArray; eyes: Rect[] };
+let source: Promise<HeadFrame[]> | undefined;
 const rgb = (hex: string): RGB => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 const skinPixel = (r: number, g: number, b: number) => r > 165 && g > 110 && b > 75 && r - g > 25 && g - b > 10;
 const clothPixel = (r: number, g: number, b: number) => r > 70 && g > 65 && b > 50 && r >= g && r - g < 55 && g - b > -5 && r - b < 110;
@@ -22,144 +19,142 @@ function recolor(pixels: Uint8ClampedArray, index: number, target: RGB, base: RG
 }
 function copy(image: CanvasImageSource & { width: number; height: number }) {
   const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
-  canvas.getContext('2d')!.drawImage(image, 0, 0);
-  return canvas;
+  canvas.getContext('2d')!.drawImage(image, 0, 0); return canvas;
 }
-
-function loadHeads(appearance: AvatarAppearance): Promise<HeadSource> {
-  const key = appearance.gender + appearance.hair;
-  let pending = headSources.get(key);
-  if (!pending) {
-    pending = new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => {
-        const canvas = copy(image), context = canvas.getContext('2d')!;
-        const data = context.getImageData(0, 0, canvas.width, canvas.height), pixels = data.data;
-        // Ненатуральная цветная кайма генерации не попадает в игровой рисунок.
-        for (let i = 0; i < pixels.length; i += 4) {
-          if ((pixels[i]! > 200 && pixels[i + 1]! < 85 && pixels[i + 2]! < 85) || (pixels[i]! > 220 && pixels[i + 1]! > 175 && pixels[i + 2]! < 65)) pixels[i + 3] = 0;
+function loadHeads(): Promise<HeadFrame[]> {
+  source ??= new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = headsUrl;
+  }).then(image => {
+    const original = copy(image), p = original.getContext('2d')!.getImageData(0, 0, image.width, image.height).data;
+    const frames: HeadFrame[] = [];
+    for (let frame = 0; frame < 16; frame++) {
+      const left = Math.round(frame % 4 * image.width / 4), top = Math.round(Math.floor(frame / 4) * image.height / 4), right = Math.round((frame % 4 + 1) * image.width / 4), bottom = Math.round((Math.floor(frame / 4) + 1) * image.height / 4);
+      let x0 = right, x1 = left, y0 = bottom, skinBottom = top;
+      for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
+        const i = (y * image.width + x) * 4, ink = headInk(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!);
+        if (ink === 'transparent') continue;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y);
+        if (ink.startsWith('skin')) skinBottom = Math.max(skinBottom, y);
+      }
+      let sum = 0, count = 0;
+      for (let y = skinBottom - 3; y <= skinBottom; y++) for (let x = x0; x <= x1; x++) {
+        const i = (y * image.width + x) * 4;
+        if (headInk(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!).startsWith('skin')) { sum += x; count++; }
+      }
+      const neckX = count ? sum / count : (x0 + x1) / 2;
+      const factor = (NECK.y - CROWN) / (skinBottom + 1 - y0);
+      const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d')!; ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(image, left, top, right - left, bottom - top, NECK.x + (left - neckX) * factor, NECK.y + (top - skinBottom - 1) * factor, (right - left) * factor, (bottom - top) * factor);
+      const data = ctx.getImageData(0, 0, W, H).data, ink: HeadInk[] = [];
+      for (let i = 0; i < W * H; i++) {
+        const at = i * 4; let color = headInk(data[at]!, data[at + 1]!, data[at + 2]!, data[at + 3]!);
+        if (color !== 'transparent' && color !== 'outline' && i % W >= 40 && i % W <= 56 && Math.floor(i / W) >= 74) color = 'skinShadow';
+        ink.push(color);
+      }
+      // Глаз — тёмный остров внутри кожи, контур головы остаётся контуром.
+      const visited = new Set<number>(), eyes: Rect[] = [];
+      for (let y = 32; y < 64; y++) for (let x = 16; x < 84; x++) {
+        const at = y * W + x;
+        if (visited.has(at) || ink[at] !== 'outline') continue;
+        let skinLeft = false, skinRight = false;
+        for (let d = 1; d <= 8; d++) { skinLeft ||= ink[at - d]?.startsWith('skin') ?? false; skinRight ||= ink[at + d]?.startsWith('skin') ?? false; }
+        if (!skinLeft || !skinRight) continue;
+        const queue = [at]; let a = x, b = y, c = x, d = y;
+        while (queue.length) {
+          const i = queue.pop()!; if (visited.has(i) || ink[i] !== 'outline') continue;
+          const px = i % W, py = Math.floor(i / W); if (px < 16 || px >= 84 || py < 32 || py >= 64) continue;
+          visited.add(i); a = Math.min(a, px); c = Math.max(c, px); b = Math.min(b, py); d = Math.max(d, py);
+          queue.push(i - 1, i + 1, i - W, i + W);
         }
-        context.putImageData(data, 0, 0);
-        const frames: Rect[] = [], necks: { x: number; y: number }[] = [];
-        for (let frame = 0; frame < 8; frame++) {
-          const left = Math.round(frame % 4 * canvas.width / 4), top = Math.round(Math.floor(frame / 4) * canvas.height / 2);
-          const right = Math.round((frame % 4 + 1) * canvas.width / 4), bottom = Math.round((Math.floor(frame / 4) + 1) * canvas.height / 2);
-          let x0 = right, x1 = left, y0 = bottom, y1 = top;
-          for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
-            if (pixels[(y * canvas.width + x) * 4 + 3]! < 96) continue;
-            x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-          }
-          frames.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
-          necks.push({ x: (left + right) / 2, y: top + (bottom - top) * .9 });
-        }
-        // Геометрическая маска отделяет лицо от волос целой формой, а не пятнами цвета.
-        const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
-        const mc = mask.getContext('2d')!;
-        for (let frame = 0; frame < 8; frame++) {
-          if (frame === 3) continue;
-          const box = frames[frame]!;
-          mc.save(); mc.translate(box.x, box.y); mc.scale(box.w, box.h); mc.fillStyle = '#fff';
-          const front = frame === 2 || frame >= 5;
-          let shape: Path2D;
-          if (front) {
-            const hairline = appearance.hair === 'short' || appearance.hair === 'curls' ? 'M.23 .43 Q.25 .32 .38 .36 Q.45 .41 .55 .33 Q.62 .4 .76 .38' : 'M.23 .43 Q.5 .38 .65 .2 Q.8 .28 .83 .5';
-            shape = new Path2D(hairline + ' Q.89 .5 .87 .63 Q.85 .72 .78 .71 Q.78 .85 .63 .92 L.8 1 L.25 1 L.46 .92 Q.31 .86 .28 .73 Q.17 .73 .17 .61 Q.16 .51 .27 .53Z');
-          } else {
-            shape = new Path2D('M.65 .33 Q.73 .4 .88 .44 L.9 .52 Q.89 .56 .98 .61 L.92 .64 Q.91 .69 .94 .72 Q.94 .79 .85 .83 L.71 .87 L.7 1 L.46 1 L.5 .76 Q.36 .73 .38 .61 Q.39 .5 .52 .57 Q.58 .45 .65 .33Z');
-          }
-          mc.fill(shape); mc.restore();
-        }
-        const soft = document.createElement('canvas'); soft.width = canvas.width; soft.height = canvas.height;
-        const sc = soft.getContext('2d')!; sc.filter = 'blur(3px)'; sc.drawImage(mask, 0, 0);
-        resolve({ canvas, frames, necks, skinMask: sc.getImageData(0, 0, canvas.width, canvas.height).data });
-      };
-      image.onerror = () => reject(new Error('Avatar art could not load'));
-      image.src = URLS[appearance.gender][appearance.hair];
-    });
-    headSources.set(key, pending);
-  }
-  return pending;
+        if (c - a < 10 && d - b < 18) eyes.push({ x: a, y: b, w: c - a + 1, h: d - b + 1 });
+      }
+      frames.push({ ink, raw: data, eyes });
+    }
+    return frames;
+  }).catch(error => { source = undefined; throw error; });
+  return source;
 }
-
 type Palette = { skin: RGB; hair: RGB; eyes: RGB; shirt: RGB; pants: RGB };
 const paletteOf = (a: AvatarAppearance): Palette => ({ skin: rgb(PALETTES.skin[a.skin]), hair: rgb(PALETTES.hairColor[a.hairColor]), eyes: rgb(PALETTES.eyes[a.eyes]), shirt: rgb(PALETTES.shirt[a.shirt]), pants: rgb(PALETTES.pants[a.pants]) });
-
-/** Один художник лица и одна палитра используются сценой, редактором, работой и сном. */
+export type ActorFrame = { rect: Rect; foot: Point; neck: Point; scale: number };
+/** Голова и тело собираются в одном низком разрешении, затем увеличиваются одним рисунком. */
 export class AvatarPainter {
-  private heads = new Map<string, HeadSource>();
-  private headPainted = new Map<string, { key: string; canvas: HTMLCanvasElement }>();
+  private heads: HeadFrame[] = [];
+  private headPainted = new Map<string, HTMLCanvasElement>();
+  private actors = new WeakMap<HTMLImageElement, { key: string; frames: Map<string, HTMLCanvasElement> }>();
   private bodies = new WeakMap<HTMLImageElement, { key: string; canvas: HTMLCanvasElement }>();
   private scenes = new WeakMap<HTMLImageElement, { key: string; canvas: HTMLCanvasElement }>();
-
-  async prepare(appearance: AvatarAppearance) {
-    const source = await loadHeads(appearance);
-    this.heads.set(appearance.gender + appearance.hair, source);
-  }
-
-  private coloredHeads(a: AvatarAppearance) {
-    const sourceKey = a.gender + a.hair, source = this.heads.get(sourceKey);
-    if (!source) return null;
-    const key = [a.hairColor, a.skin, a.eyes, a.beard].join('/');
-    const cached = this.headPainted.get(sourceKey);
-    if (cached?.key === key) return { source, canvas: cached.canvas };
-    const canvas = copy(source.canvas), context = canvas.getContext('2d')!, data = context.getImageData(0, 0, canvas.width, canvas.height);
-    const pixels = data.data, colors = paletteOf(a);
-    for (let frame = 0; frame < 8; frame++) {
-      const box = source.frames[frame]!, neck = source.necks[frame]!;
-      const faceHeight = neck.y - box.y;
-      for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) {
-        const index = (y * canvas.width + x) * 4;
-        if (pixels[index + 3]! < 40) continue;
-        const r = pixels[index]!, g = pixels[index + 1]!, b = pixels[index + 2]!;
-        const nx = (x - box.x) / box.w, ny = (y - box.y) / faceHeight;
-        const front = frame === 2 || frame >= 5;
-        const eyeRegion = frame !== 3 && frame !== 5 && frame !== 6 && ny > .48 && ny < .68 && (front ? nx > .25 && nx < .76 : nx > .65 && nx < .94);
-        const edgeSkin = Math.max(0, Math.min(1, (g / Math.max(1, r) - .68) / .1)) * Math.max(0, Math.min(1, (r - 160) / 45));
-        const skinWeight = Math.max(source.skinMask[index + 3]! / 255, edgeSkin);
-        if (eyeRegion && r > 45 && r < 140 && g > 25 && g < 110 && b < 100) recolor(pixels, index, colors.eyes, [105, 74, 49]);
-        else {
-          const hairBase = [132, 86, 57], skinBase = [237, 194, 161];
-          for (let c = 0; c < 3; c++) {
-            const ratio = colors.skin[c]! / skinBase[c]! * skinWeight + colors.hair[c]! / hairBase[c]! * (1 - skinWeight);
-            pixels[index + c] = Math.min(255, pixels[index + c]! * ratio);
-          }
-          const jaw = ny > .73 && ny < .94 && (front ? nx > .33 && nx < .75 : nx > .68 && nx < .94);
-          if (a.beard !== 'none' && jaw && skinWeight > .65 && (a.beard === 'beard' || (x + y) % 3 === 0)) {
-            for (let c = 0; c < 3; c++) pixels[index + c] = pixels[index + c]! * .4 + colors.hair[c]! * .6;
-          }
+  async prepare(_appearance: AvatarAppearance) { this.heads = await loadHeads(); }
+  private headCanvas(a: AvatarAppearance, front: boolean, sleeping: boolean) {
+    const key = JSON.stringify([a.gender, a.hair, a.hairColor, a.skin, a.eyes, a.face, a.beard, a.glasses, front, sleeping]);
+    const cached = this.headPainted.get(key); if (cached) return cached;
+    const slot = (a.gender === 'female' ? 8 : 0) + ['short', 'curls', 'bob', 'long'].indexOf(a.hair) * 2 + (front ? 0 : 1), frame = this.heads[slot];
+    if (!frame) return null;
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d')!, palette = headPalette(a);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let color = frame.ink[y * W + x]!; if (color === 'transparent') continue;
+      let thinEdge = false;
+      // Внешний контур такой же толщины, как у тела: внутренний тёмный ряд заменяется материалом.
+      if (color === 'outline') {
+        let touchesAir = false, nearAir = false; let material: Exclude<HeadInk, 'transparent' | 'outline'> | undefined;
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          const near = frame.ink[(y + dy) * W + x + dx];
+          if (near === 'transparent') { nearAir = true; if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) touchesAir = true; }
+          if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && near && near !== 'outline' && near !== 'transparent') material = near;
         }
+        if (nearAir && !touchesAir && material) { color = material; thinEdge = true; }
+      }
+      const beard = color.startsWith('skin') && y >= 64 && y < 74 && (front ? x >= 32 && x <= 64 : x >= 52 && x <= 72);
+      if (beard && a.beard !== 'none' && (a.beard === 'beard' || (x + y) % 5 === 0)) ctx.fillStyle = palette.hairDark;
+      else {
+        const i = (y * W + x) * 4, base = HEAD_COLORS[color];
+        const light = thinEdge ? 1 : Math.max(.88, Math.min(1.12, (frame.raw[i]! + frame.raw[i + 1]! + frame.raw[i + 2]!) / (base[0] + base[1] + base[2])));
+        ctx.fillStyle = tint(palette[color], light);
+      }
+      ctx.fillRect(x, y, 1, 1);
+    }
+    for (const eye of frame.eyes) {
+      ctx.fillStyle = palette.skin; ctx.fillRect(eye.x - 1, eye.y - 1, eye.w + 2, eye.h + 2);
+      ctx.fillStyle = sleeping ? palette.outline : tint(PALETTES.eyes[a.eyes], .6);
+      if (sleeping) ctx.fillRect(eye.x - 1, eye.y + Math.floor(eye.h / 2), eye.w + 2, 2);
+      else ctx.fillRect(eye.x + Math.floor(eye.w * .15), eye.y, Math.max(2, Math.round(eye.w * .7)), eye.h);
+      if (!sleeping && a.glasses !== 'none') {
+        ctx.strokeStyle = '#343136'; ctx.lineWidth = 2;
+        const x = eye.x - 4, y = eye.y - 3, w = eye.w + 8, h = eye.h + 6;
+        if (a.glasses === 'square') ctx.strokeRect(x, y, w, h);
+        else { ctx.beginPath(); ctx.moveTo(x + 1, y); ctx.lineTo(x + w - 1, y); ctx.lineTo(x + w, y + 1); ctx.lineTo(x + w, y + h - 1); ctx.lineTo(x + w - 1, y + h); ctx.lineTo(x + 1, y + h); ctx.lineTo(x, y + h - 1); ctx.lineTo(x, y + 1); ctx.closePath(); ctx.stroke(); }
       }
     }
-    context.putImageData(data, 0, 0);
-    this.headPainted.set(sourceKey, { key, canvas });
-    return { source, canvas };
-  }
-
-  head(context: CanvasRenderingContext2D, a: AvatarAppearance, neck: { x: number; y: number }, height: number, frame = 0, sleeping = false) {
-    const art = this.coloredHeads(a);
-    if (!art) return;
-    const box = art.source.frames[frame]!, origin = art.source.necks[frame]!;
-    const scale = height / (origin.y - box.y);
-    const width = a.face === 'round' ? 1.07 : a.face === 'defined' ? .94 : 1;
-    context.save(); context.translate(neck.x, neck.y); context.scale(width, 1);
-    context.imageSmoothingEnabled = true;
-    context.drawImage(art.canvas, box.x, box.y, box.w, box.h, (box.x - origin.x) * scale, (box.y - origin.y) * scale, box.w * scale, box.h * scale);
-    if (!sleeping && a.glasses !== 'none' && frame !== 3) {
-      context.strokeStyle = '#363c3c'; context.lineWidth = Math.max(1.2, height * .013);
-      const top = -height, h = height * .075, w = height * .12;
-      const front = frame === 2 || frame === 7;
-      const centers = front ? [-height * .17, height * .13] : [height * .24];
-      for (const x of centers) {
-        context.beginPath();
-        if (a.glasses === 'round') context.ellipse(x, top + height * .59, w, h, 0, 0, Math.PI * 2);
-        else context.roundRect(x - w, top + height * .59 - h, w * 2, h * 2, height * .02);
-        context.stroke();
-      }
-      context.beginPath(); context.moveTo(-height * .05, top + height * .59); context.lineTo(height * .04, top + height * .59); context.stroke();
+    if (!sleeping && a.glasses !== 'none' && frame.eyes.length === 2) {
+      const [left, right] = [...frame.eyes].sort((a, b) => a.x - b.x); ctx.fillStyle = '#343136'; ctx.fillRect(left!.x + left!.w + 1, left!.y + 1, right!.x - left!.x - left!.w - 2, 1);
     }
-    context.restore();
+    if (this.headPainted.size > 64) this.headPainted.clear(); this.headPainted.set(key, canvas); return canvas;
   }
-
+  head(context: CanvasRenderingContext2D, a: AvatarAppearance, neck: Point, height: number, frame = 0, sleeping = false) {
+    const art = this.headCanvas(a, frame === 2 || frame >= 5, sleeping); if (!art) return;
+    const scale = height / (NECK.y - CROWN), width = a.face === 'round' ? 1.05 : a.face === 'defined' ? .95 : 1;
+    context.save(); context.imageSmoothingEnabled = false;
+    context.translate(Math.round(neck.x), Math.round(neck.y));
+    if (frame === 1) context.scale(-1, 1);
+    context.drawImage(art, -NECK.x * scale * width, -NECK.y * scale, W * scale * width, H * scale); context.restore();
+  }
+  actor(image: HTMLImageElement, a: AvatarAppearance, geometry: ActorFrame, view = 0) {
+    const key = JSON.stringify([a, view]), frameKey = JSON.stringify(geometry);
+    let cache = this.actors.get(image); if (cache?.key !== key) { cache = { key, frames: new Map() }; this.actors.set(image, cache); }
+    const hit = cache.frames.get(frameKey); if (hit) return hit;
+    const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+    const ctx = canvas.getContext('2d')!; ctx.imageSmoothingEnabled = false;
+    const { rect, foot, neck, scale } = geometry, unit = scale / ACTOR_PIXEL;
+    const left = ACTOR_FOOT.x + (rect.x - foot.x) * unit, top = ACTOR_FOOT.y + (rect.y - foot.y) * unit;
+    ctx.drawImage(this.body(image, a), rect.x, rect.y, rect.w, rect.h, left, top, rect.w * unit, rect.h * unit);
+    const nx = Math.round(ACTOR_FOOT.x + (neck.x - foot.x) * unit), ny = Math.round(ACTOR_FOOT.y + (neck.y - foot.y) * unit), h = (neck.y - rect.y) * unit;
+    const x0 = Math.floor(nx - h * .8), x1 = Math.ceil(nx + h * .8);
+    ctx.clearRect(x0, Math.floor(top) - 2, x1 - x0, ny - Math.floor(top) + 3);
+    this.head(ctx, a, { x: nx, y: ny + 1 }, h, view);
+    cache.frames.set(frameKey, canvas); return canvas;
+  }
   body(image: HTMLImageElement, a: AvatarAppearance): HTMLCanvasElement {
     const key = [a.skin, a.shirt, a.pants, a.pattern].join('/'), cached = this.bodies.get(image);
     if (cached?.key === key) return cached.canvas;
@@ -170,7 +165,7 @@ export class AvatarPainter {
       const r = p[i]!, g = p[i + 1]!, b = p[i + 2]!;
       const localY = Math.floor(i / 4 / canvas.width) % (canvas.height / 2);
       const garment = localY < canvas.height / 2 * .7;
-      if (garment && skinPixel(r, g, b)) recolor(p, i, colors.skin, [237, 194, 161]);
+      if (garment && skinPixel(r, g, b)) recolor(p, i, colors.skin, [246, 185, 153]);
       else if (garment && clothPixel(r, g, b)) {
         recolor(p, i, colors.shirt, [233, 223, 203]);
         const y = Math.floor(i / 4 / canvas.width);
@@ -193,7 +188,7 @@ export class AvatarPainter {
       const i = (y * canvas.width + x) * 4, r = p[i]!, g = p[i + 1]!, b = p[i + 2]!;
       const sleeve = kind === 'sleep' ? context.isPointInPath(sleevePath, x, y) : y < 540 && x < 1275;
       const hand = kind === 'sleep' ? x > 259 && x < 310 && y > 550 && y < 593 : x > 1210 && y > 480 && y < 515;
-      if (hand && skinPixel(r, g, b)) recolor(p, i, colors.skin, [237, 194, 161]);
+      if (hand && skinPixel(r, g, b)) recolor(p, i, colors.skin, [246, 185, 153]);
       else if (sleeve && clothPixel(r, g, b)) {
         recolor(p, i, colors.shirt, [233, 223, 203]);
         if (a.pattern === 'stripe' && y % 16 < 3) for (let c = 0; c < 3; c++) p[i + c] = p[i + c]! * .75;

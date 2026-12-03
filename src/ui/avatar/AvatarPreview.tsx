@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createSideRaster } from '../sideview/raster';
 import { SideMotion, SPOTS } from '../sideview/motion';
-import { DEFAULT_APPEARANCE, PALETTES, type AvatarAppearance } from './model';
+import { DEFAULT_APPEARANCE, type AvatarAppearance } from './model';
 export type PreviewAction = 'idle' | 'walk' | 'coffee' | 'computer' | 'bed';
 type Props = { appearance: AvatarAppearance; action: PreviewAction; closeup: boolean; onReady: () => void; onError: () => void };
 
@@ -67,13 +67,9 @@ export function AvatarPreview(props: Props) {
         if (zoom > .001) {
           context.save(); context.globalAlpha = zoom;
           context.fillStyle = '#e4d8c6'; context.fillRect(0, 0, width, height);
-          const h = Math.min(height * .53, width * .58, 280), neck = { x: width / 2, y: height * .58 + Math.sin(now / 1700) * (reduced.matches ? 0 : 1.5) };
+          const compact = height < 500;
+          const h = Math.min(height * (compact ? .44 : .53), width * .58, 280), neck = { x: width / 2, y: height * (compact ? .75 : .58) + Math.sin(now / 1700) * (reduced.matches ? 0 : 1.5) };
           context.strokeStyle = '#beaa8a'; context.lineWidth = 2; const inset = Math.max(12, width * .035); context.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
-          context.fillStyle = PALETTES.shirt[shown.current.shirt];
-          context.beginPath(); context.moveTo(neck.x - h * .13, neck.y - 4); context.quadraticCurveTo(neck.x - h * .19, neck.y + h * .12, neck.x - h * .57, neck.y + h * .17); context.quadraticCurveTo(neck.x - h * .73, neck.y + h * .25, neck.x - h * .74, height); context.lineTo(neck.x + h * .74, height); context.quadraticCurveTo(neck.x + h * .73, neck.y + h * .25, neck.x + h * .57, neck.y + h * .17); context.quadraticCurveTo(neck.x + h * .19, neck.y + h * .12, neck.x + h * .13, neck.y - 4); context.closePath(); context.fill();
-          if (shown.current.pattern === 'stripe') { context.save(); context.clip(); context.fillStyle = '#172d292a'; for (let y = neck.y + h * .18; y < height; y += h * .12) context.fillRect(0, y, width, h * .023); context.restore(); }
-          if (shown.current.pattern === 'collar') { context.fillStyle = '#f1eadb'; context.beginPath(); context.moveTo(neck.x - h * .16, neck.y); context.lineTo(neck.x - h * .28, neck.y + h * .12); context.lineTo(neck.x, neck.y + h * .07); context.lineTo(neck.x + h * .28, neck.y + h * .12); context.lineTo(neck.x + h * .16, neck.y); context.closePath(); context.fill(); }
-          context.strokeStyle = '#665c4a55'; context.lineWidth = 2; context.beginPath(); context.ellipse(neck.x, neck.y + h * .025, h * .2, h * .09, 0, 0, Math.PI); context.stroke();
           raster.portrait(context, shown.current, neck, h); context.restore();
         }
         element.dataset.ready = 'true'; element.dataset.pose = actor.pose;
