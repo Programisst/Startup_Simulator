@@ -1,8 +1,9 @@
 // Связь ядра с экранами: хранит текущую партию и передаёт команды в ядро.
 import { create } from 'zustand';
-import { applyCommand, createGame, tick, type Command, type CommandError, type GameState, type NewGameSetup } from '../core';
+import { applyCommand, createGame, tick, type Command, type CommandError, type NewGameSetup } from '../core';
 import { content } from '../content';
 import { deleteSave, loadGame, saveGame } from '../save/storage';
+import { normalizeAppearance, type AvatarAppearance, type PlayerGame } from './avatar/model';
 import { markTutorialSeen, tutorialSeen } from './tutorial';
 
 export type ScreenId = 'office' | 'overview' | 'product' | 'team' | 'marketing' | 'finance' | 'feed' | 'mail' | 'goals' | 'settings' | 'bank';
@@ -11,7 +12,7 @@ export type Speed = 0 | 1 | 2 | 5;
 export const DAY_MS = 15000;
 
 interface Store {
-  game: GameState | null;
+  game: PlayerGame | null;
   speed: Speed;
   screen: ScreenId;
   lastError: CommandError | null;
@@ -26,7 +27,7 @@ interface Store {
   setComputerOpen: (open: boolean) => void;
   endTutorial: () => void;
   restartTutorial: () => void;
-  start: (setup: NewGameSetup) => void;
+  start: (setup: NewGameSetup, appearance?: AvatarAppearance) => void;
   dispatch: (cmd: Command) => void;
   step: () => void;
   setSpeed: (speed: Speed) => void;
@@ -53,7 +54,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   restartTutorial: () => set({ tutorial: true }),
 
-  start: (setup) => set({ game: createGame(setup, content), speed: 0, screen: 'office', lastError: null, computerOpen: false, tutorial: !tutorialSeen(), financeSeen: false }),
+  start: (setup, appearance) => set({ game: appearance ? { ...createGame(setup, content), appearance: normalizeAppearance(appearance) } : createGame(setup, content), speed: 0, screen: 'office', lastError: null, computerOpen: false, tutorial: !tutorialSeen(), financeSeen: false }),
 
   dispatch: (cmd) => {
     const { game } = get();

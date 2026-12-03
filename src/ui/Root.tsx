@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasSave } from '../save/storage';
 import { App } from './App';
+import { AvatarCreator } from './avatar/AvatarCreator';
+import { DEFAULT_APPEARANCE, type AvatarAppearance } from './avatar/model';
 import { Intro } from './intro/Intro';
 import { canDraw } from './office/GameRoom';
 import { Opening } from './opening/Opening';
@@ -24,7 +26,8 @@ export function Root() {
   const start = useStore((s) => s.start);
   const load = useStore((s) => s.load);
   const drawable = useMemo(canDraw, []);
-  const [stage, setStage] = useState<'intro' | 'opening'>('intro');
+  const [stage, setStage] = useState<'intro' | 'avatar' | 'opening'>('intro');
+  const [appearance, setAppearance] = useState<AvatarAppearance>(DEFAULT_APPEARANCE);
   const showStart = game === null && drawable && !roomBroken;
 
   // Партия закончилась (игрок вышел) — в следующий раз снова с заставки.
@@ -43,7 +46,7 @@ export function Root() {
 
   // Пока идёт заставка, квартира уже подгружается — после полёта она открывается без ожидания.
   useEffect(() => {
-    if (showStart) void import('./isometric/IsometricOffice');
+    if (showStart) void import('./sideview/SideApartment');
   }, [showStart]);
 
   useEffect(() => {
@@ -69,12 +72,14 @@ export function Root() {
         )}
       </>
     );
+  if (stage === 'avatar') return <AvatarCreator initial={appearance} onBack={() => setStage('intro')} onDone={value => { setAppearance(value); setStage('opening'); }} />;
   if (stage === 'opening')
     return (
       <Opening
+        appearance={appearance}
         onStart={(setup) => {
           setCurtain('on');
-          start(setup);
+          start(setup, appearance);
         }}
       />
     );
@@ -83,7 +88,7 @@ export function Root() {
       hasSave={hasSave()}
       onDone={(choice) => {
         if (choice === 'continue' && load()) return;
-        setStage('opening');
+        setStage('avatar');
       }}
     />
   );

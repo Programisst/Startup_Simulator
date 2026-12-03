@@ -10,11 +10,13 @@ import { money, num } from '../format';
 import { usePersonName } from '../names';
 import { useStore, type ScreenId } from '../store';
 import type { TutorialStep } from '../tutorial';
+import { appearanceOf } from '../avatar/model';
 import { CompanyApp } from './CompanyApp';
 import { RoomControls } from './RoomControls';
 
 // Квартира со всей графикой подгружается отдельным файлом: первый экран игры открывается быстрее.
 const IsometricOffice = lazy(() => import('../isometric/IsometricOffice').then(m => ({ default: m.IsometricOffice })));
+const SideApartment = lazy(() => import('../sideview/SideApartment').then(m => ({ default: m.SideApartment })));
 const Apartment = lazy(() => import('../apartment/Apartment').then((m) => ({ default: m.Apartment })));
 
 /** Сколько набранных знаков кода уходит в расчёт одной пачкой. */
@@ -186,7 +188,7 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
   return (
     <RoomGuard>
       <Suspense fallback={<p className="muted office-loading">{t('office.loading')}</p>}>
-        {scene === 'apartment' ? <Apartment link={link} /> : <IsometricOffice key={scene} office={scene} link={link} />}
+        {scene === 'home' ? <SideApartment link={link} appearance={appearanceOf(game)} /> : scene === 'apartment' ? <Apartment link={link} /> : <IsometricOffice key={scene} office={scene} link={link} />}
       </Suspense>
     </RoomGuard>
   );
