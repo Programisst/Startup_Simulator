@@ -59,7 +59,7 @@ export function SideApartment({ link, opening, appearance = DEFAULT_APPEARANCE }
   }, []);
   const open = useCallback(() => {
     const cam = camera.current;
-    setOrigin({ x: 1295 * cam.scale + cam.x, y: 430 * cam.scale + cam.y });
+    setOrigin({ x: 1316 * cam.scale + cam.x, y: 415 * cam.scale + cam.y });
     computerRef.current = true;
     setComputer('open');
     keys.current.clear();
@@ -187,8 +187,8 @@ export function SideApartment({ link, opening, appearance = DEFAULT_APPEARANCE }
           Object.assign(target.style, { left: `${box.x * cam.scale + cam.x}px`, top: `${box.y * cam.scale + cam.y}px`, width: `${box.w * cam.scale}px`, height: `${box.h * cam.scale}px` });
         }
         if (arrow.current) {
-          arrow.current.style.left = `${1295 * cam.scale + cam.x}px`;
-          arrow.current.style.top = `${355 * cam.scale + cam.y}px`;
+          arrow.current.style.left = `${1316 * cam.scale + cam.x}px`;
+          arrow.current.style.top = `${330 * cam.scale + cam.y}px`;
         }
         if (thought.current) {
           thought.current.style.left = `${motion.at.x * cam.scale + cam.x}px`;

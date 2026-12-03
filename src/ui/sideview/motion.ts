@@ -1,15 +1,15 @@
 export type Point = { x: number; y: number };
 export type Action = 'computer' | 'coffee' | 'bed';
-export type Pose = 'idle' | 'walking' | 'pullingChair' | 'sittingDown' | 'sitting' | 'standingUp' | 'leavingChair' | 'brewing' | 'drinking' | 'sittingOnBed' | 'lyingDown' | 'sleeping';
+export type Pose = 'idle' | 'walking' | 'pullingChair' | 'sittingDown' | 'sitting' | 'standingUp' | 'leavingChair' | 'brewing' | 'drinking' | 'sittingOnBed' | 'lyingDown' | 'sleeping' | 'finishingCoffee';
 export const SPOTS = {
-  computer: { entry: { x: 1150, y: 700 }, at: { x: 1240, y: 660 } },
-  coffee: { entry: { x: 660, y: 620 }, at: { x: 660, y: 620 } },
-  bed: { entry: { x: 470, y: 690 }, at: { x: 230, y: 580 } },
+  computer: { entry: { x: 1020, y: 710 }, at: { x: 1105, y: 690 } },
+  coffee: { entry: { x: 660, y: 630 }, at: { x: 660, y: 630 } },
+  bed: { entry: { x: 470, y: 720 }, at: { x: 230, y: 580 } },
 } satisfies Record<Action, { entry: Point; at: Point }>;
 
 const DURATIONS: Partial<Record<Pose, number>> = {
-  pullingChair: .7, sittingDown: 1.15, standingUp: 1.15, leavingChair: .7,
-  brewing: 1.8, drinking: 2.4, sittingOnBed: .9, lyingDown: 1.8,
+  pullingChair: 1, sittingDown: 2.2, standingUp: 2.2, leavingChair: .8,
+  brewing: 2.3, drinking: 3, finishingCoffee: .7, sittingOnBed: 1.1, lyingDown: 3.2,
 };
 const SPEED = 170;
 const ACCELERATION = 650;
@@ -54,19 +54,20 @@ export class SideMotion {
   private speed = 0;
   private velocity = 0;
   private manual = false;
-  private chairStart = 0;
 
   get progress() { return Math.min(1, this.elapsed / (DURATIONS[this.pose] ?? 1)); }
   get chairOut() {
-    const t = this.progress * this.progress * (3 - 2 * this.progress);
-    if (this.pose === 'pullingChair' || this.pose === 'standingUp') return t;
-    if (this.pose === 'sittingDown') return 1 - t;
-    if (this.pose === 'leavingChair') return this.chairStart * (1 - t);
+    if (this.pose === 'pullingChair') { const pull = clamp((this.progress - .25) / .75, 0, 1); return pull * pull * (3 - 2 * pull); }
+    const seat = this.pose === 'standingUp' ? 1 - this.progress : this.progress;
+    if (this.pose === 'sittingDown' || this.pose === 'standingUp') { const r = clamp((seat - .72) / .28, 0, 1); return 1 - r * r * (3 - 2 * r); }
+    if (this.pose === 'leavingChair') { const pull = clamp((1 - this.progress - .25) / .75, 0, 1); return pull * pull * (3 - 2 * pull); }
     return 0;
   }
 
+  get gait() { const t = this.pose === 'walking' ? Math.min(1, (this.manual ? Math.abs(this.velocity) : this.speed) / SPEED) : 0; return t * t * (3 - 2 * t); }
+
   get busy() { return this.pose === 'walking' || this.pose in DURATIONS; }
-  get committed() { return ['sittingOnBed', 'lyingDown', 'sleeping', 'brewing', 'drinking'].includes(this.pose); }
+  get committed() { return ['sittingOnBed', 'lyingDown', 'sleeping', 'brewing', 'drinking', 'finishingCoffee'].includes(this.pose); }
 
   go(action: Action | 'floor', point?: Point) {
     if (this.committed) return;
@@ -77,10 +78,13 @@ export class SideMotion {
     this.velocity = 0;
     if (this.pose === 'sitting' || this.pose === 'sittingDown' || this.pose === 'standingUp') {
       const seated = this.pose === 'sitting' ? 1 : this.pose === 'sittingDown' ? this.progress : 1 - this.progress;
-      this.begin('standingUp', this.at);
+      this.begin('standingUp', SPOTS.computer.entry);
+      this.from = { ...SPOTS.computer.at };
       this.elapsed = (1 - seated) * DURATIONS.standingUp!;
     } else if (this.pose === 'pullingChair' || this.pose === 'leavingChair') {
+      const pulled = this.pose === 'pullingChair' ? this.progress : 1 - this.progress;
       this.begin('leavingChair', SPOTS.computer.entry);
+      this.elapsed = (1 - pulled) * DURATIONS.leavingChair!;
     } else {
       this.walkToDestination();
     }
@@ -116,9 +120,7 @@ export class SideMotion {
   }
 
   private begin(pose: Pose, target: Point) {
-    const chair = this.chairOut;
     this.pose = pose;
-    if (pose === 'leavingChair') this.chairStart = chair;
     this.elapsed = 0;
     this.from = { ...this.at };
     this.transitionEnd = { ...target };
@@ -156,7 +158,7 @@ export class SideMotion {
     if (this.pose === 'walking') {
       this.walk(dt);
       if (this.path.length) return null;
-      if (this.action === 'computer') this.begin('pullingChair', SPOTS.computer.at);
+      if (this.action === 'computer') this.begin('pullingChair', SPOTS.computer.entry);
       else if (this.action === 'bed') this.begin('sittingOnBed', this.at);
       else if (this.action === 'coffee') { this.facing = -1; this.begin('brewing', this.at); }
       else this.pose = 'idle';
@@ -171,10 +173,11 @@ export class SideMotion {
     if (progress < 1) return null;
     if (this.pose === 'standingUp') { this.begin('leavingChair', SPOTS.computer.entry); return null; }
     if (this.pose === 'leavingChair') { this.walkToDestination(); return null; }
-    if (this.pose === 'pullingChair') { this.facing = 1; this.begin('sittingDown', this.at); return null; }
+    if (this.pose === 'pullingChair') { this.facing = 1; this.begin('sittingDown', SPOTS.computer.at); return null; }
     if (this.pose === 'sittingOnBed') { this.begin('lyingDown', SPOTS.bed.at); return null; }
     if (this.pose === 'brewing') { this.begin('drinking', this.at); return null; }
-    const event = this.pose === 'sittingDown' ? 'computer' : this.pose === 'drinking' ? 'coffee' : 'bed';
+    if (this.pose === 'drinking') { this.begin('finishingCoffee', this.at); return null; }
+    const event = this.pose === 'sittingDown' ? 'computer' : this.pose === 'finishingCoffee' ? 'coffee' : 'bed';
     this.pose = event === 'computer' ? 'sitting' : event === 'bed' ? 'sleeping' : 'idle';
     return event;
   }
