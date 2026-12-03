@@ -66,9 +66,9 @@ export function AvatarPreview(props: Props) {
         raster.draw(context, actor, now / 1000, false, reduced.matches, shown.current); context.restore();
         if (zoom > .001) {
           context.save(); context.globalAlpha = zoom;
-          context.fillStyle = '#d4d7cb'; context.fillRect(0, 0, width, height);
+          context.fillStyle = '#e4d8c6'; context.fillRect(0, 0, width, height);
           const h = Math.min(height * .53, width * .58, 280), neck = { x: width / 2, y: height * .58 + Math.sin(now / 1700) * (reduced.matches ? 0 : 1.5) };
-          context.fillStyle = '#bcc5b6'; context.beginPath(); context.arc(width / 2, height * .48, h * .91, 0, Math.PI * 2); context.fill();
+          context.strokeStyle = '#beaa8a'; context.lineWidth = 2; const inset = Math.max(12, width * .035); context.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
           context.fillStyle = PALETTES.shirt[shown.current.shirt];
           context.beginPath(); context.moveTo(neck.x - h * .13, neck.y - 4); context.quadraticCurveTo(neck.x - h * .19, neck.y + h * .12, neck.x - h * .57, neck.y + h * .17); context.quadraticCurveTo(neck.x - h * .73, neck.y + h * .25, neck.x - h * .74, height); context.lineTo(neck.x + h * .74, height); context.quadraticCurveTo(neck.x + h * .73, neck.y + h * .25, neck.x + h * .57, neck.y + h * .17); context.quadraticCurveTo(neck.x + h * .19, neck.y + h * .12, neck.x + h * .13, neck.y - 4); context.closePath(); context.fill();
           if (shown.current.pattern === 'stripe') { context.save(); context.clip(); context.fillStyle = '#172d292a'; for (let y = neck.y + h * .18; y < height; y += h * .12) context.fillRect(0, y, width, h * .023); context.restore(); }

@@ -15,7 +15,7 @@ const ICONS = {
   clothes: 'm8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4c0 4-8 4-8 0Z',
   details: 'M2 12h3m14 0h3M5 10h5v5H5Zm9 0h5v5h-5Zm-4 2h4',
 };
-function Icon({ tab }: { tab: Tab }) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[tab]} /></svg>; }
+function Icon({ tab }: { tab: Tab }) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter" shapeRendering="crispEdges" aria-hidden="true"><path d={ICONS[tab]} /></svg>; }
 
 export function AvatarCreator({ initial, onDone, onBack }: Props) {
   const { t } = useTranslation();
