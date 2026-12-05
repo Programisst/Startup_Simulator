@@ -42,3 +42,86 @@
 }
 .iso-sleep small { color: #bdb3ac; font-size: 13px; }
 @keyframes iso-sleep-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Дела дня в сцене: меню у двери и у окна, всплывающая сумма за вчера. Простой вид — нужно оформление. */
+.iso-menu {
+  position: absolute;
+  z-index: 20;
+  /* Меню — под местом: у двери и окна наверху комнаты иначе обрезалось бы сверху. */
+  transform: translate(-50%, 18px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 230px;
+  padding: 10px;
+  background: #f1e6cc;
+  border: 2px solid #3a3a50;
+  color: #3a3a50;
+  font: 13px/1.3 system-ui, sans-serif;
+}
+.iso-menu b {
+  font: 600 14px/1.2 Rubik, system-ui, sans-serif;
+  margin-bottom: 2px;
+}
+.iso-menu button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 2px solid #3a3a50;
+  background: #f6c34a;
+  color: #2b2a36;
+  text-align: left;
+  font: 500 13px/1.2 Rubik, system-ui, sans-serif;
+  cursor: pointer;
+}
+.iso-menu button small {
+  font: 12px/1.2 system-ui, sans-serif;
+  opacity: 0.8;
+}
+.iso-menu button:disabled {
+  background: #e3d7bd;
+  cursor: default;
+  opacity: 0.75;
+}
+.iso-menu .iso-menu-close {
+  align-items: center;
+  background: transparent;
+  border-color: transparent;
+  font-size: 12px;
+}
+.iso-float {
+  position: absolute;
+  z-index: 15;
+  /* Сумма — справа от головы героя, чтобы не перекрывать облачко над ним. */
+  transform: translate(36px, -120%);
+  padding: 3px 8px;
+  font: 700 15px/1 Rubik, system-ui, sans-serif;
+  background: #26252f;
+  border: 2px solid #3a3a50;
+  pointer-events: none;
+  animation: iso-float-up 2.6s ease-out both;
+}
+.iso-float.minus {
+  color: #f08a7a;
+}
+.iso-float.plus {
+  color: #8fd99a;
+}
+@keyframes iso-float-up {
+  0% {
+    opacity: 0;
+    margin-top: 6px;
+  }
+  15%,
+  70% {
+    opacity: 1;
+    margin-top: 0;
+  }
+  100% {
+    opacity: 0;
+    margin-top: -14px;
+  }
+}
+
