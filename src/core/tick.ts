@@ -33,6 +33,7 @@ import { opsCostPerMonth, stepOps } from './ops';
 import { stepThreats, threatPressure } from './threats';
 import { completeRequest } from './roadmap';
 import { stepFounderDay } from './founderDay';
+import { cofounderMarketing, cofounderSalaryPerMonth, stepCofounder } from './cofounder';
 import { freeInflowCapPerDay, growthBoost } from './growth';
 import { nextInt, nextRange, type RngState } from './rng';
 import { marketingBoost, payrollPerMonth, sloppyDevelopers, stepTeam, teamOf, teamWorkPerDay } from './team';
@@ -225,7 +226,7 @@ export function tick(state: GameState, content: GameContent): GameState {
 
     const noise = nextRange(rng, 0.9, 1.1);
     rng = noise.next;
-    const boost = modifierFactor(s, 'acquisition') * noise.value * marketingBoost(team, cfg.team) * cfg.pace.acquisition * pressure.acquisition;
+    const boost = modifierFactor(s, 'acquisition') * noise.value * marketingBoost(team, cfg.team, cofounderMarketing(s, cfg.cofounder)) * cfg.pace.acquisition * pressure.acquisition;
     // Каждый канал приводит людей по своей цене; у непредсказуемых каналов результат гуляет изо дня в день.
     let paid = 0;
     for (const def of mk.channels) {
@@ -297,7 +298,8 @@ export function tick(state: GameState, content: GameContent): GameState {
   s.loans = s.loans.filter((l) => l.untilDay > s.day);
   b.loanCost = s.loans.reduce((sum, l) => sum + l.dailyPayment, 0);
   b.livingCost = s.livingCostPerMonth / DAYS_IN_MONTH;
-  b.salaryCost = payrollPerMonth(team) / DAYS_IN_MONTH;
+  // Друг-сооснователь на полном дне получает на жизнь — как зарплату.
+  b.salaryCost = (payrollPerMonth(team) + cofounderSalaryPerMonth(s)) / DAYS_IN_MONTH;
   b.rentCost = officeOf(s, cfg).rentPerMonth / DAYS_IN_MONTH;
   // Службы большой компании: считаются по доходу прошлых дней, сегодняшний ещё не записан.
   stepOps(s, cfg);
@@ -321,6 +323,8 @@ export function tick(state: GameState, content: GameContent): GameState {
 
   // 5а. Команда: мотивация, уходы, новые кандидаты
   s.team = stepTeam(s, content);
+  // 5а'. Друг-сооснователь: работает, переживает, может выйти на полный день или уйти
+  stepCofounder(s, content);
   // 5в. Охота за звёздами: ответ на предложение и ответный удар чужой компании
   stepHeadhunt(s, content);
   // 5г. Инвесторы: срок предложения и обещание роста

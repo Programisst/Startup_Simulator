@@ -96,10 +96,16 @@ describe('переписка с другом', () => {
     expect(s.lines.at(-1)?.key).toBe('opening.friend.askCity');
     expect(quickReplies(s).map((o) => o.id)).toEqual(content.cities.map((c) => c.id));
     s = choose(s, 'sanJose');
-    expect(s.stage).toBe('goal');
+    expect(s.stage).toBe('partner');
     expect(s.cityId).toBe('sanJose');
     expect(s.lines.some((l) => l.from === 'me' && l.key === 'cities.sanJose.name')).toBe(true);
     expect(s.lines.some((l) => l.from === 'friend' && l.key === 'cities.sanJose.note')).toBe(true);
+    // Друг предлагает открыться вместе: поровну, 60 на 40 или одному.
+    expect(s.lines.at(-1)?.key).toBe('opening.friend.askPartner');
+    expect(quickReplies(s).map((o) => o.id)).toEqual(['equal', 'major', 'solo']);
+    s = choose(s, 'equal');
+    expect(s.stage).toBe('goal');
+    expect(s.lines.some((l) => l.from === 'friend' && l.key === 'opening.friend.partner.equal')).toBe(true);
     expect(quickReplies(s).map((o) => o.id)).toEqual(['profit', 'valuation', 'sandbox']);
     s = choose(s, 'valuation');
     expect(s.stage).toBe('done');
@@ -111,13 +117,18 @@ describe('переписка с другом', () => {
     expect(setup.difficulty).toBe('normal');
     expect(createGame(setup, content).cash).toBe(content.difficulties.normal.startCash);
     expect(createGame(setup, content).livingCostPerMonth).toBeGreaterThan(content.difficulties.normal.livingCostPerMonth);
+    // Вдвоём: у друга половина компании.
+    expect(setup.cofounder).toBe('equal');
+    expect(createGame(setup, content).cofounder?.share).toBe(0.5);
   });
 
   it('из переписки собирается партия: своя идея, название, тема', () => {
     let s = resolveIdea(upToThinking('Сервис для малого бизнеса: счета, акты и напоминания клиентам об оплате'), null);
-    s = choose(choose(s, 'denver'), 'profit');
+    s = choose(choose(choose(s, 'denver'), 'solo'), 'profit');
     const setup = chatSetup(s, 5, 'Моя компания');
     expect(setup.cityId).toBe('denver');
+    // Один — друга в партии нет.
+    expect(setup.cofounder).toBeUndefined();
     expect(setup.companyName).toBe('Счётчик');
     expect(setup.idea).toContain('напоминания');
     expect(setup.seed).toBe(5);
@@ -138,6 +149,10 @@ describe('переписка с другом', () => {
     // Реплика друга о городе своя у каждого города — проверяем все.
     for (const c of content.cities) keys.push(...choose(unknown, c.id).lines.filter((l) => l.key).map((l) => l.key!));
     unknown = choose(unknown, content.cities[0]!.id);
+    keys.push(...quickReplies(unknown).map((o) => o.key));
+    // Один или вдвоём: у каждого ответа своя реплика друга.
+    for (const id of ['equal', 'major', 'solo']) keys.push(...choose(unknown, id).lines.filter((l) => l.key).map((l) => l.key!));
+    unknown = choose(unknown, 'major');
     keys.push(...quickReplies(unknown).map((o) => o.key));
     unknown = choose(unknown, 'sandbox');
     keys.push(...friendKeys(unknown), ...unknown.lines.filter((l) => l.key).map((l) => l.key!));
