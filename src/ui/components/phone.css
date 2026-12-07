@@ -558,3 +558,12 @@
   font-style: italic;
   opacity: 0.85;
 }
+
+/* События в переписке: заголовок жирным; радостное — тёплая подсветка. Простой вид — нужно оформление. */
+.ph-msg.event p {
+  box-shadow: inset 3px 0 0 var(--sun);
+}
+.ph-msg.event.win p {
+  background: #fff4c8;
+  color: var(--ink);
+}

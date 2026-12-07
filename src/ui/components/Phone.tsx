@@ -11,6 +11,7 @@ import { money, num } from '../format';
 import { usePersonName } from '../names';
 import { taskFromText } from './friendWords';
 import { SocialApp } from './SocialApp';
+import { useEventText } from './EventModal';
 import { FriendAvatar } from '../opening/Avatar';
 import { useStore } from '../store';
 import type { TutorialStep } from '../tutorial';
@@ -46,6 +47,11 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   /** Что открыто в телефоне: переписка или свой канал */
   const [tab, setTab] = useState<'chat' | 'social'>('chat');
   const hasSocial = game?.social !== undefined;
+  // События приходят сюда же: друг пишет, что случилось, ответ — кнопками. Пока не ответили, время стоит.
+  const eventText = useEventText();
+  const pendingDef = game && game.status === 'running' && game.pendingEvent !== null ? content.events.find((e) => e.id === game.pendingEvent) : undefined;
+  const pendingEntry = pendingDef ? game!.eventLog[game!.eventLog.length - 1] : undefined;
+  const pastEvents = game ? game.eventLog.filter((e) => e.choiceId !== null).slice(-15) : [];
   const [phone, setPhone] = useState(phoneStart);
   const [awake, setAwake] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -83,7 +89,19 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   useEffect(() => {
     if (phone.open) setSeen(friendIn);
   }, [phone.open, friendIn]);
-  const friendUnread = seen === null ? 0 : Math.max(0, friendIn - seen);
+  const friendUnread = (seen === null ? 0 : Math.max(0, friendIn - seen)) + (pendingDef && !phone.open ? 1 : 0);
+
+  // Случилось событие — телефон выезжает сам и открывает переписку: решать надо сейчас.
+  useEffect(() => {
+    if (!pendingDef) return;
+    setTab('chat');
+    setPhone(phoneOpen);
+    setBuzz((n) => Math.abs(n) + 1);
+    const id = window.setTimeout(() => setBuzz((n) => -Math.abs(n)), 550);
+    return () => window.clearTimeout(id);
+    // Только когда появляется новое событие.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game?.pendingEvent, game?.day]);
   useEffect(() => {
     if (friendCount <= count.current) return;
     count.current = friendCount;
@@ -115,7 +133,7 @@ export function Phone({ step }: { step: TutorialStep | null }) {
     lastShownAt.current = Date.now();
   }, [friendCount, phone.open]);
   useEffect(() => {
-    if (!computerOpen || !phone.open) return;
+    if (!computerOpen || !phone.open || pendingDef) return;
     const tuck = (event: Event) => {
       if (event.target instanceof Element && event.target.closest('.ph-wrap')) return;
       if (Date.now() - lastShownAt.current < READ_MS) return;
@@ -127,14 +145,14 @@ export function Phone({ step }: { step: TutorialStep | null }) {
       window.removeEventListener('keydown', tuck);
       window.removeEventListener('pointerdown', tuck);
     };
-  }, [computerOpen, phone.open]);
+  }, [computerOpen, phone.open, pendingDef]);
 
   if (!game) return null;
 
   const shown = typing ? phone.msgs.slice(0, -1) : phone.msgs;
   const last = phone.msgs.at(-1);
   // Отвечать можно, пока идёт обучение и последнее слово — за другом.
-  const canAnswer = !typing && step !== null && last?.from === 'friend' && last.step === step;
+  const canAnswer = !typing && !pendingDef && step !== null && last?.from === 'friend' && last.step === step;
 
   const answer = (key: string, end: boolean) => {
     setPhone((s) => phoneAnswer(s, key));
@@ -172,6 +190,11 @@ export function Phone({ step }: { step: TutorialStep | null }) {
     return t(`friendChat.options.${m.topic}.${option}`, params(m));
   };
   const ask = chat?.ask ?? null;
+  /** Переписка по дням: сообщения друга и прошедшие события с ответами. */
+  const timeline: { day: number; msg?: FriendMsg; event?: (typeof pastEvents)[number] }[] = [
+    ...pastEvents.map((event) => ({ day: event.day, event })),
+    ...friendMsgs.map((msg) => ({ day: msg.day, msg })),
+  ].sort((a, b) => a.day - b.day);
   const freeTasks = chat && !ask && !chat.task ? chat.tasks.filter((x) => x.blocked === null) : [];
   const answerFriend = (option: string) => ask && dispatch({ type: 'friendAnswer', msgId: ask.id, option });
   const send = () => {
@@ -187,7 +210,7 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   };
 
   return (
-    <div className="ph-wrap" hidden={phone.msgs.length === 0 && !chat && !hasSocial}>
+    <div className="ph-wrap" hidden={phone.msgs.length === 0 && !chat && !hasSocial && !pendingDef && pastEvents.length === 0}>
       <section className={`ph${phone.open ? ' open' : ''}${buzz > 0 ? ` buzz${buzz % 2}` : ''}`} inert={!phone.open} aria-label={t('phone.title')}>
         <header className="ph-head">
           <FriendAvatar size={30} className="ph-avatar" />
@@ -225,12 +248,35 @@ export function Phone({ step }: { step: TutorialStep | null }) {
               <p>{textOf(m)}</p>
             </div>
           ))}
-          {friendMsgs.map((m, i) => {
+          {timeline.map((item, i) => {
+            const prev = timeline[i - 1];
+            const day = (!prev || prev.day !== item.day) && <div className="ph-day">{t('friendChat.day', { day: item.day + 1 })}</div>;
+            if (item.event) {
+              const e = item.event;
+              const text = eventText(game, e);
+              return (
+                <div key={`e${e.day}-${e.eventId}-${i}`} data-phone-event={e.eventId}>
+                  {day}
+                  <div className="ph-msg friend event">
+                    <p>
+                      <b>{text.title}</b>
+                      <br />
+                      {text.body}
+                    </p>
+                  </div>
+                  {e.choiceId && (
+                    <div className="ph-msg me">
+                      <p>{text.choice(e.choiceId)}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+            const m = item.msg!;
             const from = m.kind === 'me' ? 'me' : 'friend';
-            const prev = friendMsgs[i - 1];
             return (
               <div key={`f${m.id}`} data-friend-msg={m.kind} data-friend-topic={m.topic}>
-                {(!prev || prev.day !== m.day) && <div className="ph-day">{t('friendChat.day', { day: m.day + 1 })}</div>}
+                {day}
                 <div className={`ph-msg ${from}${m.kind === 'urgent' ? ' urgent' : ''}`}>
                   <p>{friendText(m)}</p>
                 </div>
@@ -242,6 +288,17 @@ export function Phone({ step }: { step: TutorialStep | null }) {
               </div>
             );
           })}
+          {pendingDef && pendingEntry && (
+            <div data-phone-event-pending={pendingDef.id}>
+              <div className={`ph-msg friend event${pendingDef.mood === 'good' ? ' win' : ''}`}>
+                <p>
+                  <b>{eventText(game, pendingEntry).title}</b>
+                  <br />
+                  {eventText(game, pendingEntry).body}
+                </p>
+              </div>
+            </div>
+          )}
           {note && (
             <div className="ph-msg friend" data-friend-note>
               <p>{note}</p>
@@ -256,14 +313,22 @@ export function Phone({ step }: { step: TutorialStep | null }) {
           )}
         </div>
 
-        <div className={`ph-quick${(canAnswer || ask || freeTasks.length > 0) && tab === 'chat' ? ' shown' : ''}`} hidden={hasSocial && tab === 'social'}>
-          {!canAnswer && ask &&
+        <div className={`ph-quick${(canAnswer || ask || freeTasks.length > 0 || pendingDef) && tab === 'chat' ? ' shown' : ''}`} hidden={hasSocial && tab === 'social'}>
+          {pendingDef &&
+            pendingEntry &&
+            pendingDef.choices.map((c) => (
+              <button key={c.id} type="button" className="ph-chip" data-event-choice={c.id} onClick={() => dispatch({ type: 'chooseEvent', choiceId: c.id })}>
+                {eventText(game, pendingEntry).choice(c.id)}
+              </button>
+            ))}
+          {!canAnswer && !pendingDef && ask &&
             ask.options!.map((o) => (
               <button key={o} type="button" className={`ph-chip${o === 'no' ? ' ghost' : ''}`} data-friend-option={o} onClick={() => answerFriend(o)}>
                 {optionText(ask, o)}
               </button>
             ))}
           {!canAnswer &&
+            !pendingDef &&
             freeTasks.map((x) => (
               <button key={x.id} type="button" className="ph-chip ghost" data-friend-task={x.id} onClick={() => dispatch({ type: 'friendTask', task: x.id })}>
                 {t(`friendChat.tasks.${x.id}`)}
