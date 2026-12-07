@@ -685,6 +685,7 @@ export interface GameConfig {
   cities: CitiesConfig;
   growth: GrowthConfig;
   founderDay: FounderDayConfig;
+  cofounder: CofounderConfig;
   startReputation: number;
   startCapacity: number;
   capacityTiers: number[];
@@ -783,7 +784,7 @@ export interface CampaignsState {
 /** Заметное событие дня для ленты: мир откликается на то, что делает игрок. */
 export interface NewsItem {
   day: number;
-  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay';
+  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay' | 'cofounder';
   /** Число, о котором новость: пользователей, платящих, долларов; для звезды — число, по которому подбирается имя */
   value?: number;
   /** Для готовой функции — её id */
@@ -1020,6 +1021,64 @@ export interface GrowthConfig {
 }
 
 /** Дела дня основателя. */
+/** Один или с другом: поровну или 60 на 40 в пользу основателя. */
+export type CofounderSplit = 'solo' | 'equal' | 'major';
+
+export interface CofounderState {
+  split: Exclude<CofounderSplit, 'solo'>;
+  /** Доля друга сейчас (инвесторы её уменьшают так же, как долю основателя) и в день основания */
+  share: number;
+  startShare: number;
+  /** Настроение 0–100: от него зависит, как он работает и не уйдёт ли */
+  mood: number;
+  /** Работает полный день (компания платит ему на жизнь); до этого — полдня, без денег */
+  fullTime: boolean;
+  /** Сколько дней подряд настроение ниже порога ухода */
+  lowDays: number;
+  /** День ухода; null — в команде */
+  leftDay: number | null;
+  /** Какую долю он оставил себе, уходя */
+  keptShare: number;
+  /** Когда он последний раз говорил с будущими клиентами */
+  lastInterview: number;
+  /** Свой генератор случайности: жизнь друга не сдвигает остальную партию */
+  rng: RngState;
+  /** Почему ушёл: настроение было на дне или жизнь повернулась иначе */
+  leftWhy?: 'mood' | 'life';
+}
+
+export interface CofounderConfig {
+  /** Доля друга при «поровну» и «60 на 40» */
+  splits: { equal: number; major: number };
+  /** Сколько он даёт продвижению на полном дне — в единицах маркетолога; на подработке — partTime от этого */
+  skill: number;
+  partTime: number;
+  /** Доля зарабатывается vestingDays дней; до cliffDays — ничего */
+  vestingDays: number;
+  cliffDays: number;
+  startMood: number;
+  /** Какую часть разрыва до цели настроение проходит за день */
+  moodSpeed: number;
+  /** Из чего складывается цель настроения */
+  mood: { base: number; launched: number; growing: number; fullTime: number; noMoney: number; lowMoney: number; rush: number; stalled: number };
+  /** Без запуска столько дней — дела стоят */
+  stallDays: number;
+  /** Ниже warnBelow он жалуется; ниже leaveBelow leaveAfterDays дней подряд — уходит */
+  warnBelow: number;
+  leaveBelow: number;
+  leaveAfterDays: number;
+  /** Вероятность, что друг уйдёт за год, при обычном настроении (startMood); при плохом — выше, при хорошем — ниже, в moodHazardPower степени */
+  leavePerYear: number;
+  moodHazardPower: number;
+  /** Уход сооснователя бьёт по команде и репутации */
+  leaveMotivationHit: number;
+  leaveReputationHit: number;
+  /** До запуска — разговор с клиентами раз в столько дней */
+  interviewEveryDays: number;
+  /** На полный день — когда доход за месяц не меньше стольких «жизней» в городе или после первого раунда */
+  fullTimeRevenue: number;
+}
+
 export type FounderDayId = 'interviews' | 'landing' | 'meetup' | 'gig';
 
 export interface FounderDayConfig {
@@ -1302,6 +1361,8 @@ export interface GameState {
   threats?: ThreatsState;
   /** Дела дня основателя. Необязательное поле: в старых сохранениях его нет. */
   founderDay?: FounderDayState;
+  /** Друг-сооснователь. Необязательное поле: нет — основатель один (и во всех старых сохранениях). */
+  cofounder?: CofounderState;
   /** Запросы рынка. Необязательное поле: в старых сохранениях его нет. */
   roadmap?: RoadmapState;
   /** Город, где основана компания. Необязательное поле: в старых сохранениях его нет — тогда всё как в среднем по стране. */
@@ -1348,6 +1409,8 @@ export interface NewGameSetup {
   difficulty: DifficultyId;
   /** Город, где основана компания; без него всё как в среднем по стране */
   cityId?: string;
+  /** Один или с другом, и как поделили компанию; без него — один */
+  cofounder?: CofounderSplit;
 }
 
 export type Command =

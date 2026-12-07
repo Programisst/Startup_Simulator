@@ -1,5 +1,6 @@
 // События с выбором: проверка условий, выбор очередного события, применение последствий.
 
+import { diluteCofounder } from './cofounder';
 import { clamp, overload } from './formulas';
 import { energyOf } from './founder';
 import { nextFloat, type RngState } from './rng';
@@ -132,6 +133,7 @@ export function applyEffects(
       case 'invest':
         draft.cash = Math.round((draft.cash + e.amount) * 100) / 100;
         draft.founderShare = Math.round((draft.founderShare ?? 1) * (1 - e.share) * 10_000) / 10_000;
+        diluteCofounder(draft, 1 - e.share);
         draft.news = [...(draft.news ?? []), { day: draft.day, kind: 'invest' as const, value: e.amount }].slice(-40);
         break;
       case 'energy':

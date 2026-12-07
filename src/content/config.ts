@@ -278,6 +278,30 @@ export const config: GameConfig = {
     gigMultiplier: 1.5,
     gigCooldownDays: 7,
   },
+  // Друг-сооснователь (docs/02-economy.md, раздел 40). Как в жизни: около 36% стартапов основывают в одиночку,
+  // пары делят компанию поровну почти в половине случаев (Carta, 2025); доля зарабатывается четыре года, первый год — ничего.
+  // Друг берёт клиентов и продвижение: на полном дне — как средний маркетолог, на подработке — вполовину.
+  cofounder: {
+    splits: { equal: 0.5, major: 0.4 },
+    skill: 0.8,
+    partTime: 0.5,
+    vestingDays: 1460,
+    cliffDays: 365,
+    startMood: 70,
+    moodSpeed: 0.03,
+    mood: { base: 60, launched: 10, growing: 10, fullTime: 5, noMoney: -30, lowMoney: -10, rush: -10, stalled: -20 },
+    stallDays: 180,
+    warnBelow: 35,
+    leaveBelow: 25,
+    leaveAfterDays: 30,
+    // Как в жизни (Carta, 2015–2024): в первый год уходят 4–7,5% сооснователей, к четвёртому году — каждый четвёртый.
+    leavePerYear: 0.07,
+    moodHazardPower: 2,
+    leaveMotivationHit: 15,
+    leaveReputationHit: 3,
+    interviewEveryDays: 10,
+    fullTimeRevenue: 2,
+  },
   // Потолок «сарафанного радио» (docs/02-economy.md, раздел 38). До $3 000 дохода в месяц его нет.
   // Дальше: при $30 тыс. в месяц — не больше ×4,4 за год, при $170 тыс. — ×2,6, при $1,5 млн — ×1,7.
   // Это между лучшей четвертью частных компаний и лучшими венчурными (тройной-тройной-двойной рост).

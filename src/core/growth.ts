@@ -9,6 +9,7 @@
 import { revenue30 } from './events';
 import { themeOf } from './features';
 import { DAYS_IN_MONTH, churnMonthly, organicPerDay, viralPerDay } from './formulas';
+import { cofounderMarketing } from './cofounder';
 import { contentBoost } from './marketing';
 import { marketingBoost, teamOf } from './team';
 import { threatPressure } from './threats';
@@ -33,7 +34,7 @@ export function growthBoost(s: GameState, content: GameContent): number {
   const cfg = content.config;
   let modifiers = 1;
   for (const m of s.modifiers) if (m.target === 'acquisition') modifiers *= m.factor;
-  return modifiers * marketingBoost(teamOf(s, content), cfg.team) * threatPressure(s, cfg).acquisition * contentBoost(s, cfg.marketing);
+  return modifiers * marketingBoost(teamOf(s, content), cfg.team, cofounderMarketing(s, cfg.cofounder)) * threatPressure(s, cfg).acquisition * contentBoost(s, cfg.marketing);
 }
 
 /**

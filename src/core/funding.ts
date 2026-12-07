@@ -2,6 +2,7 @@
 // Описание — docs/02-economy.md, раздел 28.
 
 import { cityOf } from './cities';
+import { diluteCofounder, foundersShare } from './cofounder';
 import { revenue30 } from './events';
 import { clamp, valuation } from './formulas';
 import { energyOf } from './founder';
@@ -92,7 +93,8 @@ export function fundingBlock(s: GameState, content: GameContent, def?: InvestorD
   if (s.day < st.readyDay) return 'cooldown';
   if (energyOf(s) < cfg.energyCost) return 'energy';
   if (def) {
-    if (shareOf(s) * (1 - def.share) < cfg.minFounderShare) return 'share';
+    // Инвесторы смотрят, сколько компании остаётся у основателей вместе.
+    if (foundersShare(s) * (1 - def.share) < cfg.minFounderShare) return 'share';
     if (def.promise && st.promise) return 'promise';
   }
   return null;
@@ -172,8 +174,10 @@ export function closeRound(s: GameState, content: GameContent): GameState | null
   const promise = def?.promise
     ? { investor: talks.investor, from: now, target: Math.max(1, now) * def.promise.growth, dueDay: s.day + def.promise.days, penaltyShare: def.promise.penaltyShare }
     : st.promise;
+  const diluted = { ...s };
+  diluteCofounder(diluted, 1 - talks.share);
   return {
-    ...s,
+    ...diluted,
     cash: cents(s.cash + talks.offer),
     founderShare: Math.round(shareOf(s) * (1 - talks.share) * 10_000) / 10_000,
     ...(def?.perk ? { modifiers: [...s.modifiers, { target: 'acquisition' as const, factor: def.perk.factor, untilDay: s.day + def.perk.days }] } : {}),
@@ -208,7 +212,7 @@ function buybackCost(s: GameState, share: number, cfg: FundingConfig): number {
 export function buyBack(s: GameState, content: GameContent, share: number): GameState | null {
   const cfg = content.config.funding;
   if (!cfg.buybackSteps.includes(share) || fundingOf(s).talks) return null;
-  const step = Math.min(share, Math.round((1 - shareOf(s)) * 10_000) / 10_000);
+  const step = Math.min(share, Math.round((1 - foundersShare(s)) * 10_000) / 10_000);
   const cost = buybackCost(s, step, cfg);
   if (step <= 0 || cost <= 0 || s.cash < cost) return null;
   return {

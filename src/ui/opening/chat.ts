@@ -10,13 +10,14 @@ import {
   modelForIdea,
   themeForIdea,
   type BusinessModel,
+  type CofounderSplit,
   type DifficultyId,
   type GoalId,
   type NewGameSetup,
   type ProductTypeId,
 } from '../../core';
 
-export type Stage = 'idea' | 'pickTheme' | 'ideas' | 'pickIdea' | 'audience' | 'name' | 'thinking' | 'pickType' | 'city' | 'goal' | 'done';
+export type Stage = 'idea' | 'pickTheme' | 'ideas' | 'pickIdea' | 'audience' | 'name' | 'thinking' | 'pickType' | 'city' | 'partner' | 'goal' | 'done';
 
 /** Идея, которую друг подкинул: от нейросети или из готовых. Тип продукта и аудитория уже известны. */
 export interface IdeaOffer {
@@ -64,6 +65,8 @@ export interface ChatState {
   themeId?: string;
   /** Город, где открывается компания: от него зависят цены, зарплаты, кандидаты и инвесторы */
   cityId?: string;
+  /** Один или с другом — и как поделили компанию */
+  cofounder?: CofounderSplit;
   goal?: GoalId;
 }
 
@@ -92,6 +95,7 @@ export const START_DIFFICULTY: DifficultyId = 'normal';
 /** Друг называет стартовые деньги и спрашивает про город. */
 const askCity = (): Line[] => [{ from: 'friend', key: 'opening.friend.startMoney', params: { cash: content.difficulties[START_DIFFICULTY].startCash } }, ...friend('askCity')];
 const GOALS: GoalId[] = ['profit', 'valuation', 'sandbox'];
+const PARTNER: CofounderSplit[] = ['equal', 'major', 'solo'];
 /** Сколько идей друг подкидывает за раз. */
 export const IDEAS_SHOWN = 3;
 /** Города по порядку из данных игры. Первый в списке ближе всех к среднему по стране — он же берётся, когда выбора не было. */
@@ -162,6 +166,7 @@ export function quickReplies(s: ChatState): QuickReply[] {
     ];
   if (s.stage === 'pickType') return TYPES.map((id) => ({ id, key: `opening.type.${id}` }));
   if (s.stage === 'city') return CITIES.map((id) => ({ id, key: `cities.${id}.name` }));
+  if (s.stage === 'partner') return PARTNER.map((id) => ({ id, key: `opening.me.partner.${id}` }));
   if (s.stage === 'goal') return GOALS.map((id) => ({ id, key: `opening.me.goal.${id}` }));
   return [];
 }
@@ -211,7 +216,9 @@ export function choose(s: ChatState, id: string): ChatState {
   if (s.stage === 'name') return say({ ...s, name: '' }, 'thinking', me, ...friend('thinking'));
   if (s.stage === 'pickType') return say(withType(s, id as ProductTypeId), 'city', me, ...friend(`react.${id}`), ...askCity());
   // Друг отвечает тем, что известно о городе: его описание лежит рядом с данными городов.
-  if (s.stage === 'city') return say({ ...s, cityId: id }, 'goal', me, { from: 'friend', key: `cities.${id}.note` }, ...friend('askGoal'));
+  if (s.stage === 'city') return say({ ...s, cityId: id }, 'partner', me, { from: 'friend', key: `cities.${id}.note` }, ...friend('askPartner'));
+  // Друг предлагает открыться вместе: ответ решает, будет ли у компании второй основатель.
+  if (s.stage === 'partner') return say({ ...s, cofounder: id as CofounderSplit }, 'goal', me, ...friend(`partner.${id}`, 'askGoal'));
   if (s.stage === 'goal') return say({ ...s, goal: id as GoalId }, 'done', me, ...friend(`goal.${id}`, 'bye', 'byeSleep'));
   return s;
 }
@@ -270,6 +277,7 @@ export function chatSetup(s: ChatState, seed: number, defaultName: string): NewG
     audienceId: s.audienceId ?? audienceForIdea(story(s), productType, ideaLexicon, content),
     businessModel: s.businessModel ?? modelForIdea(story(s), productType, ideaLexicon),
     goal: s.goal ?? 'profit',
+    ...(s.cofounder && s.cofounder !== 'solo' ? { cofounder: s.cofounder } : {}),
     difficulty: START_DIFFICULTY,
     ...((s.cityId ?? DEFAULT_CITY) ? { cityId: s.cityId ?? DEFAULT_CITY } : {}),
   };
