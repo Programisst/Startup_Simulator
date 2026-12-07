@@ -34,6 +34,7 @@ import { stepThreats, threatPressure } from './threats';
 import { completeRequest } from './roadmap';
 import { stepFounderDay } from './founderDay';
 import { cofounderMarketing, cofounderSalaryPerMonth, stepCofounder } from './cofounder';
+import { stepCofounderChat } from './cofounderChat';
 import { freeInflowCapPerDay, growthBoost } from './growth';
 import { nextInt, nextRange, type RngState } from './rng';
 import { marketingBoost, payrollPerMonth, sloppyDevelopers, stepTeam, teamOf, teamWorkPerDay } from './team';
@@ -399,6 +400,8 @@ export function tick(state: GameState, content: GameContent): GameState {
 
   // 10. Лента: что заметного случилось за день
   s.news = withNews(s, collectNews(state, s));
+  // 11. Друг пишет в телефон: итог недели, срочное, вопрос; докладывает о поручении
+  stepCofounderChat(s, content);
 
   s.rng = rng;
   s.day += 1;

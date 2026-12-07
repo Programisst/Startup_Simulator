@@ -686,6 +686,7 @@ export interface GameConfig {
   growth: GrowthConfig;
   founderDay: FounderDayConfig;
   cofounder: CofounderConfig;
+  cofounderChat: CofounderChatConfig;
   startReputation: number;
   startCapacity: number;
   capacityTiers: number[];
@@ -1043,6 +1044,13 @@ export interface CofounderState {
   lastInterview: number;
   /** Свой генератор случайности: жизнь друга не сдвигает остальную партию */
   rng: RngState;
+  /** Переписка в телефоне: сообщения друга и ответы основателя. Необязательные поля — их нет в партиях до переписки */
+  inbox?: FriendMsg[];
+  seq?: number;
+  /** Когда друг последний раз спрашивал совета */
+  lastAsk?: number;
+  /** Поручение, которым друг занят */
+  task?: { id: FriendTaskId; untilDay: number } | null;
   /** Почему ушёл: настроение было на дне или жизнь повернулась иначе */
   leftWhy?: 'mood' | 'life';
 }
@@ -1073,10 +1081,58 @@ export interface CofounderConfig {
   /** Уход сооснователя бьёт по команде и репутации */
   leaveMotivationHit: number;
   leaveReputationHit: number;
+  /** Во сколько раз сильнее друг продвигает продукт, когда ищет клиентов по поручению */
+  clientsFactor: number;
   /** До запуска — разговор с клиентами раз в столько дней */
   interviewEveryDays: number;
   /** На полный день — когда доход за месяц не меньше стольких «жизней» в городе или после первого раунда */
   fullTimeRevenue: number;
+}
+
+/** О чём друг спрашивает совета или спорит. pitch — три идеи рекламы по поручению. */
+export type FriendAskId = 'ads' | 'price' | 'hire' | 'rest' | 'feature' | 'pitch';
+/** Поручения другу: придумать рекламу, искать клиентов, поговорить с будущими клиентами, отдохнуть. */
+export type FriendTaskId = 'pitch' | 'clients' | 'talk' | 'rest';
+
+/** Сообщение в переписке с другом. Тексты — в файлах перевода по kind и topic; здесь только числа. */
+export interface FriendMsg {
+  id: number;
+  day: number;
+  /** report — итог недели; ask — вопрос с выбором; urgent — срочное; done — поручение выполнено; me — поручение от основателя */
+  kind: 'report' | 'ask' | 'urgent' | 'done' | 'me';
+  topic: string;
+  values?: number[];
+  /** Для вопроса: варианты ответа, до какого дня ждёт и что ответили ('ignored' — не ответили вовремя) */
+  options?: string[];
+  untilDay?: number;
+  answer?: string;
+  /** О чём именно: id функции или кандидата */
+  ref?: string;
+}
+
+export interface CofounderChatConfig {
+  /** Сколько дней друг ждёт ответа */
+  answerDays: number;
+  /** Не чаще чем раз в столько дней — вопрос; дальше — с такой вероятностью в день */
+  askEveryDays: number;
+  askChancePerDay: number;
+  /** Срочное об одном и том же — не чаще */
+  urgentRepeatDays: number;
+  /** Реклама: какую долю дневного дохода друг предлагает тратить и на сколько дней должно хватить денег */
+  adsShare: number;
+  adsRunwayDays: number;
+  /** Цена: с какого числа платящих друг заводит разговор и на сколько предлагает поднять */
+  priceMinPaying: number;
+  priceStep: number;
+  /** Нанять маркетолога: на сколько месяцев зарплаты должно хватать денег */
+  hireRunwayMonths: number;
+  /** Друг просит отдыха, когда настроение ниже */
+  restBelowMood: number;
+  restDays: number;
+  /** Сколько дней занимает каждое поручение */
+  taskDays: Record<FriendTaskId, number>;
+  /** Как ответы меняют настроение друга */
+  mood: { agree: number; refuse: number; refuseRest: number; ignored: number; rested: number; clientsTask: number };
 }
 
 export type FounderDayId = 'interviews' | 'landing' | 'meetup' | 'gig';
@@ -1432,6 +1488,10 @@ export type Command =
   | { type: 'buyTarget'; offer: 'full' | 'low' }
   /** Потратить день основателя на дело вместо кода */
   | { type: 'dayAction'; action: FounderDayId }
+  /** Ответить другу на вопрос */
+  | { type: 'friendAnswer'; msgId: number; option: string }
+  /** Дать другу поручение */
+  | { type: 'friendTask'; task: FriendTaskId }
   /** Взять запрос рынка в работу */
   | { type: 'takeRequest'; source: RequestSource }
   /** Проверить спрос, прежде чем строить */
@@ -1471,6 +1531,7 @@ export type Command =
 
 export type CommandError =
   | 'gameOver'
+  | 'friendUnavailable'
   | 'invalidValue'
   | 'unknownFeature'
   | 'featureAlreadyDone'

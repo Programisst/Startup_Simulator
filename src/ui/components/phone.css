@@ -462,3 +462,30 @@
   .ph-x { width: 44px; height: 44px; }
   .ph-chip { min-height: 44px; }
 }
+
+/* Переписка с другом-сооснователем: срочное и поле, чтобы написать ему своими словами. Простой вид — нужно оформление. */
+.ph-msg.urgent p {
+  box-shadow: inset 3px 0 0 #d9534f;
+}
+.ph-input {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 12px;
+}
+.ph-input small {
+  flex-basis: 100%;
+  opacity: 0.7;
+  font-size: 11px;
+}
+.ph-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 4px;
+  font: 13px/1.25 var(--font-game);
+}
+.ph-input .ph-chip:disabled {
+  opacity: 0.5;
+}

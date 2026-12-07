@@ -53,7 +53,15 @@ export function cofounderSalaryPerMonth(s: GameState): number {
 export function cofounderMarketing(s: GameState, cfg: CofounderConfig): number {
   const c = activeCofounder(s);
   if (!c) return 0;
-  return cfg.skill * (c.fullTime ? 1 : cfg.partTime) * moodFactor(c.mood, cfg);
+  return cfg.skill * (c.fullTime ? 1 : cfg.partTime) * moodFactor(c.mood, cfg) * taskFactor(s, c, cfg);
+}
+
+/** Поручение меняет, сколько друг продвигает: на отдыхе — нисколько, когда ищет клиентов — в несколько раз больше. */
+function taskFactor(s: GameState, c: CofounderState, cfg: CofounderConfig): number {
+  if (!c.task || c.task.untilDay <= s.day) return 1;
+  if (c.task.id === 'rest') return 0;
+  if (c.task.id === 'clients') return cfg.clientsFactor;
+  return 1;
 }
 
 /** Вероятность, что друг уйдёт сегодня: годовая при обычном настроении, выше при плохом и ниже при хорошем. */
@@ -133,7 +141,8 @@ export function stepCofounder(s: GameState, content: GameContent): void {
   let next: CofounderState = c;
 
   // До запуска друг разговаривает с будущими клиентами — разговоры те же, что у основателя, и их число общее.
-  if (!s.launched && s.day - c.lastInterview >= cfg.interviewEveryDays) {
+  const resting = c.task?.id === 'rest' && c.task.untilDay > s.day;
+  if (!s.launched && !resting && s.day - c.lastInterview >= cfg.interviewEveryDays) {
     const fd = founderDayOf(s);
     const dc = content.config.founderDay;
     if (fd.interviews < dc.interviewsMax) {
