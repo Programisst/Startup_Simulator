@@ -23,7 +23,7 @@ function show() {
 
 describe('ход дня у кнопок времени', () => {
   it('на паузе: номер дня, мигающая «пауза», полоска стоит', () => {
-    useStore.setState({ game: newGame(), speed: 0 });
+    useStore.setState({ game: newGame(), speed: 0, yesterday: null });
     const { container, close } = show();
     const card = container.querySelector('[data-day]') as HTMLElement;
     expect(card.dataset.day).toBe('1');
@@ -55,11 +55,12 @@ describe('ход дня у кнопок времени', () => {
     const { container, close } = show();
     const before = container.querySelector('.lm-day-fill');
     const next = tick(game, { ...content, events: [], milestones: [] });
-    act(() => useStore.setState({ game: next }));
+    // Так делает шаг дня в игре: запоминает, сколько денег прибавилось или ушло за день.
+    act(() => useStore.setState({ game: next, yesterday: { day: next.day, delta: next.cash - game.cash }, dayStartCash: next.cash }));
     expect((container.querySelector('[data-day]') as HTMLElement).dataset.day).toBe('2');
     expect(container.querySelector('.lm-day-fill')).not.toBe(before);
     const delta = container.querySelector('[data-day-delta]') as HTMLElement;
-    const expected = next.lastDay.revenue + next.lastDay.sideIncome - next.lastDay.expenses;
+    const expected = next.cash - game.cash;
     expect(Number(delta.dataset.dayDelta)).toBe(Math.round(expected));
     expect(expected).toBeLessThan(0);
     expect(delta.textContent).toMatch(/^вчера −\$\d+/);
@@ -72,5 +73,22 @@ describe('ход дня у кнопок времени', () => {
     expect(container.textContent).toContain('ждёт решения');
     expect((container.querySelector('[data-day]') as HTMLElement).dataset.running).toBe('false');
     close();
+  });
+});
+
+describe('сумма за вчера считается по деньгам на начало и конец дня', () => {
+  it('шаг дня в игре запоминает разницу — вместе с заработком за дело дня', async () => {
+    const { content: c } = await import('../src/content');
+    const game = { ...newGame(), energy: 100 };
+    useStore.setState({ game, yesterday: null, dayStartCash: game.cash });
+    useStore.getState().dispatch({ type: 'dayAction', action: 'gig' });
+    const afterGig = useStore.getState().game!;
+    expect(afterGig.cash).toBeGreaterThan(game.cash);
+    useStore.getState().step();
+    const s = useStore.getState();
+    expect(s.yesterday).toEqual({ day: 1, delta: s.game!.cash - game.cash });
+    expect(s.yesterday!.delta).toBeGreaterThan(0);
+    expect(s.dayStartCash).toBe(s.game!.cash);
+    expect(c.config.founderDay.gigMultiplier).toBeGreaterThan(1);
   });
 });

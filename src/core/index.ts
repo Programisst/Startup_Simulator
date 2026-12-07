@@ -23,6 +23,9 @@ export { campaignBlock, campaignCost, campaignOdds, campaignsOf, campaignsView, 
 export { headhuntView, headhuntBlock, headhuntChance, starNow, starOfWindow, type HeadhuntBlock, type HeadhuntOfferView, type HeadhuntView, type StarFit } from './headhunt';
 export { starAura } from './team';
 export { opsView, opsCostFor, opsCostPerMonth, steadyRevenue, currentRevenue, opsLevelOf, type OpsView, type OpsCutView, type OpsCutBlock } from './ops';
+export { cofounderView, activeCofounder, dailyLeaveChance, foundersShare, vestedPart, moodTarget, cofounderMarketing, cofounderSalaryPerMonth, type CofounderView, type MoodReason } from './cofounder';
+export { socialView, socialOf, postEnergy, PLATFORMS, FORMATS, type SocialView, type SocialPlatformView, type SocialBlock } from './social';
+export { friendChatView, openAsk, friendTask, type FriendChatView, type FriendTaskBlock } from './cofounderChat';
 export { founderDaysView, gigPay, waitlistUsersAtLaunch, busyWithDayAction, type FounderDaysView, type FounderDayView, type FounderDayBlock } from './founderDay';
 export { growthView, growthBoost, freeInflowCap, freeInflowCapPerDay, yearlyCeiling, referenceChurn, type GrowthView } from './growth';
 export { cityFactors, cityFor, cityOf, citiesView, laborMarket, type CityView, type LaborMarket } from './cities';

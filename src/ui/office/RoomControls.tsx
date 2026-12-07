@@ -20,9 +20,9 @@ export function RoomControls() {
   // Время идёт: партия не окончена, событие не ждёт ответа и скорость не на паузе.
   const running = !!game && game.status === 'running' && game.pendingEvent === null && speed > 0;
   const day = (game?.day ?? 0) + 1;
-  // Чем кончился вчерашний день: доход и подработка минус все расходы.
-  const b = game?.lastDay;
-  const delta = b ? b.revenue + b.sideIncome - b.expenses : 0;
+  // Чем кончился вчерашний день: сколько денег прибавилось или ушло — вместе с делами дня и покупками.
+  const yesterday = useStore((s) => s.yesterday);
+  const delta = yesterday?.delta ?? 0;
 
   return (
     <>
@@ -40,7 +40,7 @@ export function RoomControls() {
               style={{ animationDuration: `${DAY_MS / Math.max(1, speed)}ms`, animationPlayState: running ? 'running' : 'paused' } as CSSProperties}
             />
           </i>
-          {game.day > 0 && (
+          {yesterday && yesterday.day === game.day && (
             <span key={game.day} className={`lm-day-delta${delta < 0 ? ' minus' : ' plus'}`} data-day-delta={Math.round(delta)}>
               {t('top.dayDelta', { value: `${delta < 0 ? '−' : '+'}${money(Math.abs(delta))}` })}
             </span>

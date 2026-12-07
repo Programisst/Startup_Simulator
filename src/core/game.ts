@@ -2,6 +2,7 @@
 
 import { pickFeatures, themeOf } from './features';
 import { cityFor } from './cities';
+import { startCofounder } from './cofounder';
 import { cleanIdea } from './idea';
 import { createRng, nextRange } from './rng';
 import { createTeam } from './team';
@@ -64,6 +65,8 @@ export function createGame(setup: NewGameSetup, content: GameContent): GameState
   const city = cityFor(setup.cityId, content);
 
   const idea = cleanIdea(setup.idea ?? '');
+  // Вдвоём с другом: у друга своя доля, у основателя — остальное.
+  const cofounder = startCofounder(setup.cofounder, content.config.cofounder, setup.seed);
   const needsPrice = setup.businessModel === 'subscription' || setup.businessModel === 'oneTime';
 
   return {
@@ -80,6 +83,7 @@ export function createGame(setup: NewGameSetup, content: GameContent): GameState
     companyName: setup.companyName,
     ...(idea ? { idea } : {}),
     ...(city ? { city } : {}),
+    ...(cofounder ? { cofounder, founderShare: 1 - cofounder.share } : {}),
     ...(theme ? { themeId: theme.id, featureIds: pickFeatures(setup.seed, setup.productType, theme.id, content) } : {}),
     productType: setup.productType,
     audienceId: audience.id,

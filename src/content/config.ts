@@ -278,6 +278,76 @@ export const config: GameConfig = {
     gigMultiplier: 1.5,
     gigCooldownDays: 7,
   },
+  // Друг-сооснователь (docs/02-economy.md, раздел 40). Как в жизни: около 36% стартапов основывают в одиночку,
+  // пары делят компанию поровну почти в половине случаев (Carta, 2025); доля зарабатывается четыре года, первый год — ничего.
+  // Друг берёт клиентов и продвижение: на полном дне — как средний маркетолог, на подработке — вполовину.
+  cofounder: {
+    splits: { equal: 0.5, major: 0.4 },
+    skill: 0.8,
+    partTime: 0.5,
+    vestingDays: 1460,
+    cliffDays: 365,
+    startMood: 70,
+    moodSpeed: 0.03,
+    mood: { base: 60, launched: 10, growing: 10, fullTime: 5, noMoney: -30, lowMoney: -10, rush: -10, stalled: -20 },
+    stallDays: 180,
+    warnBelow: 35,
+    leaveBelow: 25,
+    leaveAfterDays: 30,
+    // Как в жизни (Carta, 2015–2024): в первый год уходят 4–7,5% сооснователей, к четвёртому году — каждый четвёртый.
+    leavePerYear: 0.07,
+    moodHazardPower: 2,
+    leaveMotivationHit: 15,
+    leaveReputationHit: 3,
+    interviewEveryDays: 10,
+    clientsFactor: 3,
+    fullTimeRevenue: 2,
+  },
+  // Переписка с другом (docs/02-economy.md, раздел 41): вопросы раз в две-три недели, ответ ждёт пять дней.
+  cofounderChat: {
+    answerDays: 5,
+    askEveryDays: 12,
+    askChancePerDay: 0.15,
+    urgentRepeatDays: 14,
+    adsShare: 0.2,
+    adsRunwayDays: 180,
+    priceMinPaying: 20,
+    priceStep: 0.1,
+    hireRunwayMonths: 6,
+    restBelowMood: 45,
+    restDays: 3,
+    taskDays: { pitch: 1, clients: 7, talk: 2, rest: 3, post: 1 },
+    mood: { agree: 4, refuse: -6, refuseRest: -10, ignored: -8, rested: 12, clientsTask: -4 },
+  },
+  // Свой канал о продукте (docs/02-economy.md, раздел 42). Вовлечённость как в отчётах площадок за 2025 год
+  // (Dash Social): короткие ролики 4–5%, фото и ролики около 3%, длинные видео около 3–4%; пост в канале
+  // в мессенджере видят 20–40% подписчиков. Просмотры чужих — середина и разброс: почти все ролики набирают мало.
+  social: {
+    platforms: {
+      shorts: { followerReach: 0.2, discovery: 500, sigma: 1.3, viralChance: 0.03, viralMult: 60, dailyShare: 0.6, likeRate: 0.045, commentRate: 0.003, followRate: 0.004, clickRate: 0.002, business: 0.6 },
+      photo: { followerReach: 0.3, discovery: 200, sigma: 1.1, viralChance: 0.015, viralMult: 30, dailyShare: 0.5, likeRate: 0.03, commentRate: 0.002, followRate: 0.006, clickRate: 0.004, business: 0.8 },
+      video: { followerReach: 0.25, discovery: 120, sigma: 1.5, viralChance: 0.02, viralMult: 40, dailyShare: 0.12, likeRate: 0.032, commentRate: 0.005, followRate: 0.012, clickRate: 0.015, business: 1.3 },
+      channel: { followerReach: 0.35, discovery: 10, sigma: 0.5, viralChance: 0, viralMult: 1, dailyShare: 0.7, likeRate: 0.03, commentRate: 0.004, followRate: 0.02, clickRate: 0.04, business: 1.2 },
+    },
+    formats: {
+      useful: { views: 1, viral: 1, likes: 1, comments: 1, follow: 1.3, click: 1.2, unfollow: 0 },
+      fun: { views: 1.6, viral: 1.8, likes: 1.3, comments: 1.2, follow: 0.8, click: 0.5, unfollow: 0 },
+      behind: { views: 0.8, viral: 0.7, likes: 1.1, comments: 1.4, follow: 1.2, click: 1, unfollow: 0 },
+      promo: { views: 0.5, viral: 0.3, likes: 0.6, comments: 0.8, follow: 0.4, click: 2.5, unfollow: 0.01 },
+    },
+    energy: 10,
+    energyPerPlatform: 3,
+    videoEnergy: 10,
+    regularBonus: 0.06,
+    regularMax: 10,
+    unfollowPerDay: 0.0007,
+    quietDays: 30,
+    quietUnfollow: 3,
+    channelFromOthers: 0.05,
+    signupRate: 0.25,
+    waitlistRate: 0.4,
+    workShareOnPostDay: 0.5,
+  },
   // Потолок «сарафанного радио» (docs/02-economy.md, раздел 38). До $3 000 дохода в месяц его нет.
   // Дальше: при $30 тыс. в месяц — не больше ×4,4 за год, при $170 тыс. — ×2,6, при $1,5 млн — ×1,7.
   // Это между лучшей четвертью частных компаний и лучшими венчурными (тройной-тройной-двойной рост).

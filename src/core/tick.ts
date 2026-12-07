@@ -33,6 +33,9 @@ import { opsCostPerMonth, stepOps } from './ops';
 import { stepThreats, threatPressure } from './threats';
 import { completeRequest } from './roadmap';
 import { stepFounderDay } from './founderDay';
+import { cofounderMarketing, cofounderSalaryPerMonth, stepCofounder } from './cofounder';
+import { stepCofounderChat } from './cofounderChat';
+import { stepSocial } from './social';
 import { freeInflowCapPerDay, growthBoost } from './growth';
 import { nextInt, nextRange, type RngState } from './rng';
 import { marketingBoost, payrollPerMonth, sloppyDevelopers, stepTeam, teamOf, teamWorkPerDay } from './team';
@@ -188,6 +191,8 @@ export function tick(state: GameState, content: GameContent): GameState {
   const m = s.market;
   // Страница со списком ожидания: до запуска её находят так же, как продукт, и часть людей подписывается.
   if (!s.launched) stepFounderDay(s, content, organicPerDay(m, s.users, s.reputation) * cfg.pace.acquisition);
+  // Свой канал до запуска: ролики набирают просмотры и подписчиков, а перешедшие — подписываются на список ожидания.
+  if (!s.launched) stepSocial(s, content);
   const over = overload(s.users, s.capacity);
   const b: DayBreakdown = {
     paid: 0,
@@ -225,7 +230,7 @@ export function tick(state: GameState, content: GameContent): GameState {
 
     const noise = nextRange(rng, 0.9, 1.1);
     rng = noise.next;
-    const boost = modifierFactor(s, 'acquisition') * noise.value * marketingBoost(team, cfg.team) * cfg.pace.acquisition * pressure.acquisition;
+    const boost = modifierFactor(s, 'acquisition') * noise.value * marketingBoost(team, cfg.team, cofounderMarketing(s, cfg.cofounder)) * cfg.pace.acquisition * pressure.acquisition;
     // Каждый канал приводит людей по своей цене; у непредсказуемых каналов результат гуляет изо дня в день.
     let paid = 0;
     for (const def of mk.channels) {
@@ -254,7 +259,10 @@ export function tick(state: GameState, content: GameContent): GameState {
       b.viral *= cap / freeInflow;
       b.inflowCapped = true;
     }
-    b.newUsers = Math.min(b.paid + b.organic + b.viral, Math.max(0, m.marketSize - s.users));
+    // Свой канал: зрители, перешедшие в продукт. Это работа основателя, а не сарафан — потолок роста её не ограничивает.
+    const social = stepSocial(s, content);
+    if (social > 0) b.social = social;
+    b.newUsers = Math.min(b.paid + b.organic + b.viral + social, Math.max(0, m.marketSize - s.users));
 
     const churn = churnMonthly(m, s.quality, over, s.bugs) * modifierFactor(s, 'churn') * pressure.churn;
     const free = s.users - s.paying;
@@ -297,7 +305,8 @@ export function tick(state: GameState, content: GameContent): GameState {
   s.loans = s.loans.filter((l) => l.untilDay > s.day);
   b.loanCost = s.loans.reduce((sum, l) => sum + l.dailyPayment, 0);
   b.livingCost = s.livingCostPerMonth / DAYS_IN_MONTH;
-  b.salaryCost = payrollPerMonth(team) / DAYS_IN_MONTH;
+  // Друг-сооснователь на полном дне получает на жизнь — как зарплату.
+  b.salaryCost = (payrollPerMonth(team) + cofounderSalaryPerMonth(s)) / DAYS_IN_MONTH;
   b.rentCost = officeOf(s, cfg).rentPerMonth / DAYS_IN_MONTH;
   // Службы большой компании: считаются по доходу прошлых дней, сегодняшний ещё не записан.
   stepOps(s, cfg);
@@ -321,6 +330,8 @@ export function tick(state: GameState, content: GameContent): GameState {
 
   // 5а. Команда: мотивация, уходы, новые кандидаты
   s.team = stepTeam(s, content);
+  // 5а'. Друг-сооснователь: работает, переживает, может выйти на полный день или уйти
+  stepCofounder(s, content);
   // 5в. Охота за звёздами: ответ на предложение и ответный удар чужой компании
   stepHeadhunt(s, content);
   // 5г. Инвесторы: срок предложения и обещание роста
@@ -395,6 +406,8 @@ export function tick(state: GameState, content: GameContent): GameState {
 
   // 10. Лента: что заметного случилось за день
   s.news = withNews(s, collectNews(state, s));
+  // 11. Друг пишет в телефон: итог недели, срочное, вопрос; докладывает о поручении
+  stepCofounderChat(s, content);
 
   s.rng = rng;
   s.day += 1;

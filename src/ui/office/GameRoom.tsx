@@ -3,9 +3,10 @@
 import { Component, lazy, Suspense, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { content } from '../../content';
-import { milestoneView, roomView, typedTodayOf, type GameState } from '../../core';
+import { FORMATS, founderDaysView, milestoneView, roomView, socialView, typedTodayOf, type FounderDayId, type GameState, type SocialFormat } from '../../core';
 import { sceneForOffice } from '../isometric/state';
 import type { RoomLink } from '../apartment/link';
+import { useFeedText } from '../components/Feed';
 import { money, num } from '../format';
 import { usePersonName } from '../names';
 import { useStore, type ScreenId } from '../store';
@@ -84,6 +85,7 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
   const game = useStore((s) => s.game)!;
   const speed = useStore((s) => s.speed);
   const stepDay = useStore((s) => s.step);
+  const yesterday = useStore((s) => s.yesterday);
   const setComputerOpen = useStore((s) => s.setComputerOpen);
   const dispatch = useStore((s) => s.dispatch);
   const setScreen = useStore((s) => s.setScreen);
@@ -91,6 +93,7 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
   const typed = useRef(0);
   const overtime = useRef(0);
   const view = roomView(game, content);
+  const feedText = useFeedText();
   const scene = sceneForOffice(view.team.office.id);
 
   const featureName = (id: string) => (id === 'core' ? t(`productTypes.${game.productType}.core`) : t(`features.${id}`));
@@ -164,6 +167,44 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
       ? t(view.founder.typedBoost >= view.founder.typedCap ? 'founderCare.typingMax' : 'founderCare.typing', { pct: num(view.task.progress * 100), boost: num(view.founder.typedBoost * 100) })
       : t(view.founder.typingStarts?.kind === 'feature' ? 'founderCare.typingStart' : view.founder.typingStarts ? 'founderCare.typingPolish' : 'founderCare.typingIdle'),
     onComputer: setComputerOpen,
+    dayActions: founderDaysView(game, content)
+      .actions.filter((a) => a.id !== 'landing')
+      .map((a) => ({
+        id: a.id as string,
+        place: a.id === 'interviews' ? ('window' as const) : ('door' as const),
+        title: t(`founderDay.items.${a.id}.name`),
+        detail: [t('founderDay.cost', { energy: a.energy }), a.cost > 0 ? money(a.cost) : a.id === 'gig' ? `+${money(a.value)}` : ''].filter(Boolean).join(' · '),
+        blocked: a.blocked === null ? null : a.blocked === 'done' ? t('room.dayAction.doneToday') : t(`founderDay.blocked.${a.blocked}`, { days: a.waitDays }),
+        away: t(`room.dayAction.away.${a.id}`),
+      }))
+      // У окна светло — здесь же снимают ролики для своего канала. Ролик выходит на все включённые площадки.
+      .concat(
+        FORMATS.map((format) => {
+          const social = socialView(game, content);
+          return {
+            id: `post:${format}`,
+            place: 'window' as const,
+            title: t('room.dayAction.post', { format: t(`social.formats.${format}`) }),
+            detail: t('room.dayAction.postDetail', { energy: social.energy, hint: t(`social.formatHints.${format}`) }),
+            blocked: social.blocked === null ? null : social.blocked === 'done' ? t('room.dayAction.doneToday') : t(`social.blocked.${social.blocked}`),
+            away: t('room.dayAction.postAway'),
+          };
+        }),
+      ),
+    doDayAction: (id) => {
+      const before = useStore.getState().game;
+      const post = id.startsWith('post:') ? (id.slice(5) as SocialFormat) : null;
+      dispatch(post ? { type: 'socialPost', format: post } : { type: 'dayAction', action: id as FounderDayId });
+      const after = useStore.getState().game;
+      const done = post ? after?.social?.lastPostDay === before?.day : after?.founderDay?.day === before?.day;
+      if (!before || !after || after === before || !done) return null;
+      const item = after.news?.at(-1);
+      const text = item?.kind === 'founderDay' || item?.kind === 'social' ? feedText(item) : '';
+      // Дело заняло весь день — наступает следующий.
+      stepDay();
+      return text;
+    },
+    lastDay: yesterday ? { day: yesterday.day, delta: yesterday.delta, text: `${yesterday.delta < 0 ? '−' : '+'}${money(Math.abs(yesterday.delta))}` } : undefined,
     pointAtDesk: step === 'goToComputer' || step === 'backToComputer' || step === 'openMarketing' || step === 'openFinance',
     // Команда для сцены: кто на каком месте, занят ли, в каком настроении. Как это нарисовать, решает напарник.
     team: {

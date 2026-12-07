@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { aiAvailable } from '../../ai/client';
 import { content } from '../../content';
 import { officeView, teamView, type Candidate, type TeamMemberView } from '../../core';
+import { CofounderPanel } from '../components/CofounderPanel';
 import { HeadhuntPanel } from '../components/HeadhuntPanel';
 import { TalkChat } from '../components/TalkChat';
 import { dec, gameDate, money, num } from '../format';
@@ -124,6 +125,8 @@ export function Team() {
       </div>
 
       {view.size > 0 && monthsOfPayroll < 3 && <p className="notice">{t(game.cash < 0 ? 'team.warnBroke' : 'team.warnPayroll')}</p>}
+
+      <CofounderPanel />
 
       <section className="panel office-panel">
         <h3>{t('office.panel.title')}</h3>

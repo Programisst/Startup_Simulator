@@ -52,6 +52,14 @@ export function IsometricOffice({ link, office, opening }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const restingRef = useRef(false);
   const [resting, setResting] = useState(false);
+  /** Меню дел у места: у двери или у окна */
+  const [menu, setMenu] = useState<'door' | 'window' | null>(null);
+  /** Основатель ушёл по делу: подпись на затемнении */
+  const [away, setAway] = useState<string | null>(null);
+  const awayTimer = useRef(0);
+  /** Всплывающая сумма за вчера над героем */
+  const [float, setFloat] = useState<{ key: number; text: string; minus: boolean } | null>(null);
+  const floatDay = useRef(link?.lastDay?.day ?? -1);
   const status = useRef<HTMLDivElement>(null);
   const bubbleTimer = useRef(0), restTimer = useRef(0);
   const lastActivity = useRef(link?.activity);
@@ -87,6 +95,7 @@ export function IsometricOffice({ link, office, opening }: Props) {
 
   const go = useCallback((target: Point, destination: Destination) => {
     if (linkRef.current?.locked || openingRef.current || openRef.current || restingRef.current) return;
+    setMenu(null);
     keys.current.clear();
     autoWalking.current = false;
     autoSeated.current = false;
@@ -257,8 +266,13 @@ export function IsometricOffice({ link, office, opening }: Props) {
           if (arrived === 'computer' && openRequested.current) { openRequested.current = false; open(); }
           if (arrived === 'coffee') say(t(current?.coffee() ? 'room.bubble.coffeeBoost' : 'room.bubble.coffeeTooSoon'));
           if (arrived === 'boxes') say(t('room.bubble.boxes'));
+          // У двери и у окна — дела дня: показываем, что здесь можно сделать сегодня.
+          if (arrived === 'door' || (arrived === 'window' && current?.dayActions?.some((a) => a.place === 'window'))) {
+            setBubble('');
+            setMenu(arrived);
+          }
           if (arrived === 'lamp') setLamp(on => !on);
-          if (arrived === 'window') {
+          if (arrived === 'window' && !current?.dayActions?.some((a) => a.place === 'window')) {
             const thoughts = t('room.bubble.window', { returnObjects: true }) as string[];
             say(thoughts[Math.floor(Math.random() * thoughts.length)] ?? '');
           }
@@ -345,6 +359,31 @@ export function IsometricOffice({ link, office, opening }: Props) {
     };
   }, [founder, go, home, spots]);
 
+  // Новый день — над героем на пару секунд всплывает, сколько ушло или пришло за вчера (вместе с делами дня).
+  const lastDay = link?.lastDay;
+  useEffect(() => {
+    if (!lastDay || lastDay.day === floatDay.current) return;
+    floatDay.current = lastDay.day;
+    setFloat({ key: lastDay.day, text: lastDay.text, minus: lastDay.delta < 0 });
+    const id = window.setTimeout(() => setFloat(null), 2600);
+    return () => window.clearTimeout(id);
+  }, [lastDay]);
+
+  useEffect(() => () => window.clearTimeout(awayTimer.current), []);
+
+  /** Выбрали дело: герой уходит, день проходит, возвращается — и над ним итог. */
+  const runDayAction = (id: string, label: string) => {
+    setMenu(null);
+    setAway(label);
+    restingRef.current = true;
+    awayTimer.current = window.setTimeout(() => {
+      const result = linkRef.current?.doDayAction?.(id) ?? null;
+      restingRef.current = false;
+      setAway(null);
+      if (result) say(result);
+    }, 1600);
+  };
+
   if (error) throw error;
   const weekdays = t('room.hud.weekdays', { returnObjects: true }) as string[];
   const employeeButtons = art.desks.slice(0, founderSeat).map((_, seat) => {
@@ -363,7 +402,10 @@ export function IsometricOffice({ link, office, opening }: Props) {
     window: t('room.prompt.window'),
     lamp: t(lamp ? 'room.prompt.lampOff' : 'room.prompt.lampOn'),
     boxes: t('room.prompt.boxes'),
+    door: t('room.prompt.door'),
   };
+  const menuSpot = menu ? spots.find((spot) => spot.id === menu) : undefined;
+  const menuItems = menu ? (link?.dayActions ?? []).filter((a) => a.place === menu) : [];
 
   return <div className={`lm-page ready iso-page${link ? ' embedded' : ''}`} data-scene={office} data-ready={ready} data-opening={!!opening}>
     <div className="iso-view" ref={viewport} style={home ? {
@@ -400,6 +442,19 @@ export function IsometricOffice({ link, office, opening }: Props) {
           </svg>
         </div>}
         <div ref={status} className="iso-thought" role="status">{bubble}</div>
+        {float && <div key={float.key} className={`iso-float${float.minus ? ' minus' : ' plus'}`} data-day-float={float.text} style={{ left: status.current?.style.left, top: status.current?.style.top }}>{float.text}</div>}
+        {menuSpot && menuItems.length > 0 && (
+          <div className="iso-menu" data-scene-menu={menu} style={{ left: menuSpot.point.x / art.width * 100 + '%', top: menuSpot.point.y / art.height * 100 + '%' }}>
+            <b>{t(`room.dayAction.title.${menu}`)}</b>
+            {menuItems.map((a) => (
+              <button key={a.id} type="button" data-scene-action={a.id} disabled={a.blocked !== null || link?.locked} onClick={() => runDayAction(a.id, a.away)}>
+                <span>{a.title}</span>
+                <small>{a.blocked ?? a.detail}</small>
+              </button>
+            ))}
+            <button type="button" className="iso-menu-close" onClick={() => setMenu(null)}>{t('room.dayAction.close')}</button>
+          </div>
+        )}
       </div>
     </div>
     {link && <>
@@ -411,6 +466,10 @@ export function IsometricOffice({ link, office, opening }: Props) {
       <p className="iso-hint">{t(home ? 'room.controls.isometric' : 'coworking.hint')}</p>
     </>}
     {!ready && <p className="iso-loading">{t('office.loading')}</p>}
+    {away && <div className="iso-rest iso-sleep" data-away>
+      <div>{away}</div>
+      <small>{t('room.dayAction.dayPasses')}</small>
+    </div>}
     {resting && (home ? <div className="iso-rest iso-sleep">
       <div>{t(opening ? 'opening.dayTitle' : 'room.sleep.title')}</div>
       <small>{t(opening ? 'opening.morning' : 'room.sleep.restDay')}</small>

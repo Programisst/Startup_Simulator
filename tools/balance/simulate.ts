@@ -1,6 +1,6 @@
 // Общий код прогонов: одна автоматическая партия и сводка по многим партиям.
 // Используется и командой npm run balance, и тестами баланса.
-import { applyCommand, createGame, tick, type BusinessModel, type DifficultyId, type GameState, type ProductTypeId } from '../../src/core';
+import { applyCommand, createGame, tick, type BusinessModel, type CofounderSplit, type DifficultyId, type GameState, type ProductTypeId } from '../../src/core';
 import { content } from '../../src/content';
 import type { Strategy } from './strategies';
 
@@ -17,8 +17,8 @@ export const defaultModel: Record<ProductTypeId, BusinessModel> = {
   game: 'ads',
 };
 
-/** cityId — город партии; без него всё как в среднем по стране (так настроен баланс). */
-export function play(productType: ProductTypeId, strategy: Strategy, seed: number, difficulty: DifficultyId, cityId?: string): GameState {
+/** cityId — город партии; без него всё как в среднем по стране (так настроен баланс). cofounder — открыть вдвоём с другом. */
+export function play(productType: ProductTypeId, strategy: Strategy, seed: number, difficulty: DifficultyId, cityId?: string, cofounder?: CofounderSplit): GameState {
   let s = createGame(
     {
       seed,
@@ -31,6 +31,7 @@ export function play(productType: ProductTypeId, strategy: Strategy, seed: numbe
       // Темы идут по кругу: баланс проверяется на всех, а не на «партии без темы».
       themeId: content.themes[Math.abs(seed) % content.themes.length]?.id,
       ...(cityId ? { cityId } : {}),
+      ...(cofounder ? { cofounder } : {}),
     },
     content,
   );
@@ -75,10 +76,10 @@ export function summarize(results: GameState[]): Summary {
 }
 
 /** Прогон стратегии по всем типам продукта: gamesPerType партий на каждый тип. */
-export function runAll(strategy: Strategy, difficulty: DifficultyId, gamesPerType: number, cityId?: string): GameState[] {
+export function runAll(strategy: Strategy, difficulty: DifficultyId, gamesPerType: number, cityId?: string, cofounder?: CofounderSplit): GameState[] {
   const results: GameState[] = [];
   for (const productType of PRODUCT_TYPES) {
-    for (let i = 0; i < gamesPerType; i++) results.push(play(productType, strategy, 1000 + i, difficulty, cityId));
+    for (let i = 0; i < gamesPerType; i++) results.push(play(productType, strategy, 1000 + i, difficulty, cityId, cofounder));
   }
   return results;
 }

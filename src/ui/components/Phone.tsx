@@ -1,10 +1,16 @@
 // Телефон основателя: друг пишет подсказки как сообщения — та же переписка, что была вечером на компьютере.
 // В комнате он в углу, за компьютером лежит слева от монитора.
 // Первое сообщение выдвигает телефон само; «Понял» — и телефон уезжает в значок. Новое сообщение — значок жужжит с цифрой.
+// Если друг — сооснователь, после подсказок в телефоне идёт рабочая переписка: итоги, срочное, вопросы с выбором,
+// а основатель даёт поручения кнопками или своими словами.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { content } from '../../content';
-import { roomView } from '../../core';
+import { friendChatView, roomView, type FriendMsg } from '../../core';
+import { money, num } from '../format';
+import { usePersonName } from '../names';
+import { taskFromText } from './friendWords';
+import { SocialApp } from './SocialApp';
 import { FriendAvatar } from '../opening/Avatar';
 import { useStore } from '../store';
 import type { TutorialStep } from '../tutorial';
@@ -27,6 +33,19 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   const game = useStore((s) => s.game);
   const endTutorial = useStore((s) => s.endTutorial);
   const computerOpen = useStore((s) => s.computerOpen);
+  const dispatch = useStore((s) => s.dispatch);
+  const nameOf = usePersonName();
+  const chat = game ? friendChatView(game, content) : null;
+  const friendMsgs = chat?.messages ?? [];
+  /** Сообщения друга-сооснователя, которые уже видели (открытый телефон — видно сразу). */
+  const friendIn = friendMsgs.filter((m) => m.kind !== 'me').length;
+  const [seen, setSeen] = useState<number | null>(null);
+  const [draft, setDraft] = useState('');
+  /** Ответ друга на слова, которые не стали поручением: живёт только на экране */
+  const [note, setNote] = useState<string | null>(null);
+  /** Что открыто в телефоне: переписка или свой канал */
+  const [tab, setTab] = useState<'chat' | 'social'>('chat');
+  const hasSocial = game?.social !== undefined;
   const [phone, setPhone] = useState(phoneStart);
   const [awake, setAwake] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -54,7 +73,17 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   }, [step, awake]);
 
   // Новое сообщение друга: телефон жужжит, а если открыт — друг сначала «печатает».
-  const friendCount = phone.msgs.filter((m) => m.from === 'friend').length;
+  const friendCount = phone.msgs.filter((m) => m.from === 'friend').length + friendIn;
+
+  // Партия открылась — то, что уже было в переписке, считаем прочитанным, кроме вопроса, который ждёт ответа.
+  useEffect(() => {
+    if (game) setSeen(friendIn - (chat?.ask ? 1 : 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game?.seed]);
+  useEffect(() => {
+    if (phone.open) setSeen(friendIn);
+  }, [phone.open, friendIn]);
+  const friendUnread = seen === null ? 0 : Math.max(0, friendIn - seen);
   useEffect(() => {
     if (friendCount <= count.current) return;
     count.current = friendCount;
@@ -120,8 +149,45 @@ export function Phone({ step }: { step: TutorialStep | null }) {
 
   const textOf = (m: PhoneMsg) => (m.from === 'me' ? t(m.key) : t(`coach.${m.step}`, m.params));
 
+  // Сообщения друга-сооснователя: тексты по виду и теме, числа из расчёта.
+  const params = (m: FriendMsg) => {
+    const v = m.values ?? [];
+    const asMoney = m.topic === 'ads' || m.topic === 'price' || m.topic === 'hire';
+    return {
+      a: asMoney ? money(v[0] ?? 0) : num(v[0] ?? 0),
+      b: asMoney ? money(v[1] ?? 0) : num(v[1] ?? 0),
+      users: num(v[0] ?? 0),
+      revenue: money(v[1] ?? 0),
+      mood: num(v[2] ?? 0),
+      name: m.topic === 'hire' ? nameOf(v[1] ?? 0) : '',
+      feature: m.ref ? t(`features.${m.ref}`) : '',
+    };
+  };
+  const friendText = (m: FriendMsg) => (m.kind === 'me' ? t(`friendChat.me.${m.topic}`) : t(`friendChat.${m.kind}.${m.topic}`, params(m)));
+  const optionText = (m: FriendMsg, option: string) => {
+    if (m.topic === 'pitch' && option !== 'no') {
+      const i = m.options!.indexOf(option);
+      return t('friendChat.pitchIdea', { name: t(`marketing.campaigns.items.${option}.name`), cost: money(m.values?.[i] ?? 0) });
+    }
+    return t(`friendChat.options.${m.topic}.${option}`, params(m));
+  };
+  const ask = chat?.ask ?? null;
+  const freeTasks = chat && !ask && !chat.task ? chat.tasks.filter((x) => x.blocked === null) : [];
+  const answerFriend = (option: string) => ask && dispatch({ type: 'friendAnswer', msgId: ask.id, option });
+  const send = () => {
+    const text = draft.trim();
+    if (!text || !chat) return;
+    setDraft('');
+    const task = taskFromText(text);
+    const state = task ? chat.tasks.find((x) => x.id === task) : undefined;
+    if (!task || !state) return setNote(t('friendChat.notUnderstood'));
+    if (state.blocked) return setNote(t('friendChat.cantNow', { why: t(`friendChat.blocked.${state.blocked}`) }));
+    setNote(null);
+    dispatch({ type: 'friendTask', task });
+  };
+
   return (
-    <div className="ph-wrap" hidden={phone.msgs.length === 0}>
+    <div className="ph-wrap" hidden={phone.msgs.length === 0 && !chat && !hasSocial}>
       <section className={`ph${phone.open ? ' open' : ''}${buzz > 0 ? ` buzz${buzz % 2}` : ''}`} inert={!phone.open} aria-label={t('phone.title')}>
         <header className="ph-head">
           <FriendAvatar size={30} className="ph-avatar" />
@@ -136,7 +202,19 @@ export function Phone({ step }: { step: TutorialStep | null }) {
           </button>
         </header>
 
-        <div className="ph-list" ref={listRef} role="log" aria-live="polite">
+        {hasSocial && (
+          <nav className="ph-tabs">
+            <button type="button" className={tab === 'chat' ? 'active' : ''} onClick={() => setTab('chat')} data-phone-tab="chat">
+              {t('social.friendTab')}
+            </button>
+            <button type="button" className={tab === 'social' ? 'active' : ''} onClick={() => setTab('social')} data-phone-tab="social">
+              {t('social.tab')}
+            </button>
+          </nav>
+        )}
+        {hasSocial && tab === 'social' && <SocialApp />}
+
+        <div className="ph-list" ref={listRef} role="log" aria-live="polite" hidden={hasSocial && tab === 'social'}>
           <div className="ph-day">{t('phone.yesterday')}</div>
           <div className="ph-msg friend old">
             <p>{t('opening.friend.byeSleep')}</p>
@@ -147,6 +225,28 @@ export function Phone({ step }: { step: TutorialStep | null }) {
               <p>{textOf(m)}</p>
             </div>
           ))}
+          {friendMsgs.map((m, i) => {
+            const from = m.kind === 'me' ? 'me' : 'friend';
+            const prev = friendMsgs[i - 1];
+            return (
+              <div key={`f${m.id}`} data-friend-msg={m.kind} data-friend-topic={m.topic}>
+                {(!prev || prev.day !== m.day) && <div className="ph-day">{t('friendChat.day', { day: m.day + 1 })}</div>}
+                <div className={`ph-msg ${from}${m.kind === 'urgent' ? ' urgent' : ''}`}>
+                  <p>{friendText(m)}</p>
+                </div>
+                {m.kind === 'ask' && m.answer && m.answer !== 'ignored' && (
+                  <div className="ph-msg me">
+                    <p>{optionText(m, m.answer)}</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {note && (
+            <div className="ph-msg friend" data-friend-note>
+              <p>{note}</p>
+            </div>
+          )}
           {typing && (
             <div className="ph-msg friend ph-dots" aria-label={t('phone.typing')}>
               <i />
@@ -156,7 +256,19 @@ export function Phone({ step }: { step: TutorialStep | null }) {
           )}
         </div>
 
-        <div className={`ph-quick${canAnswer ? ' shown' : ''}`}>
+        <div className={`ph-quick${(canAnswer || ask || freeTasks.length > 0) && tab === 'chat' ? ' shown' : ''}`} hidden={hasSocial && tab === 'social'}>
+          {!canAnswer && ask &&
+            ask.options!.map((o) => (
+              <button key={o} type="button" className={`ph-chip${o === 'no' ? ' ghost' : ''}`} data-friend-option={o} onClick={() => answerFriend(o)}>
+                {optionText(ask, o)}
+              </button>
+            ))}
+          {!canAnswer &&
+            freeTasks.map((x) => (
+              <button key={x.id} type="button" className="ph-chip ghost" data-friend-task={x.id} onClick={() => dispatch({ type: 'friendTask', task: x.id })}>
+                {t(`friendChat.tasks.${x.id}`)}
+              </button>
+            ))}
           {canAnswer && (
             <>
               <button type="button" className="ph-chip" onClick={() => answer('coach.gotIt', step === 'done')}>
@@ -170,18 +282,33 @@ export function Phone({ step }: { step: TutorialStep | null }) {
             </>
           )}
         </div>
+        {chat && tab === 'chat' && (
+          <form
+            className="ph-input"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            {chat.task && <small data-friend-busy>{t('friendChat.busy', { days: chat.task.daysLeft })}</small>}
+            <input value={draft} placeholder={t('friendChat.placeholder')} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.stopPropagation()} data-friend-input />
+            <button type="submit" className="ph-chip" disabled={!draft.trim()}>
+              {t('friendChat.send')}
+            </button>
+          </form>
+        )}
         <i className="ph-home" aria-hidden="true" />
       </section>
 
       <button
         type="button"
-        className={`ph-icon${phone.unread ? ' ring' : ''}`}
+        className={`ph-icon${phone.unread + friendUnread ? ' ring' : ''}`}
         hidden={phone.open}
-        aria-label={phone.unread ? t('phone.unread', { count: phone.unread }) : t('phone.title')}
+        aria-label={phone.unread + friendUnread ? t('phone.unread', { count: phone.unread + friendUnread }) : t('phone.title')}
         onClick={() => setPhone(phoneOpen)}
       >
         <FriendAvatar size={24} className="ph-icon-face" />
-        {phone.unread > 0 && <b>{phone.unread}</b>}
+        {phone.unread + friendUnread > 0 && <b>{Math.min(9, phone.unread + friendUnread)}</b>}
       </button>
     </div>
   );

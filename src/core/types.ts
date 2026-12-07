@@ -685,6 +685,9 @@ export interface GameConfig {
   cities: CitiesConfig;
   growth: GrowthConfig;
   founderDay: FounderDayConfig;
+  cofounder: CofounderConfig;
+  cofounderChat: CofounderChatConfig;
+  social: SocialConfig;
   startReputation: number;
   startCapacity: number;
   capacityTiers: number[];
@@ -783,7 +786,7 @@ export interface CampaignsState {
 /** Заметное событие дня для ленты: мир откликается на то, что делает игрок. */
 export interface NewsItem {
   day: number;
-  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay';
+  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay' | 'cofounder' | 'social';
   /** Число, о котором новость: пользователей, платящих, долларов; для звезды — число, по которому подбирается имя */
   value?: number;
   /** Для готовой функции — её id */
@@ -1020,6 +1023,225 @@ export interface GrowthConfig {
 }
 
 /** Дела дня основателя. */
+/** Один или с другом: поровну или 60 на 40 в пользу основателя. */
+export type CofounderSplit = 'solo' | 'equal' | 'major';
+
+export interface CofounderState {
+  split: Exclude<CofounderSplit, 'solo'>;
+  /** Доля друга сейчас (инвесторы её уменьшают так же, как долю основателя) и в день основания */
+  share: number;
+  startShare: number;
+  /** Настроение 0–100: от него зависит, как он работает и не уйдёт ли */
+  mood: number;
+  /** Работает полный день (компания платит ему на жизнь); до этого — полдня, без денег */
+  fullTime: boolean;
+  /** Сколько дней подряд настроение ниже порога ухода */
+  lowDays: number;
+  /** День ухода; null — в команде */
+  leftDay: number | null;
+  /** Какую долю он оставил себе, уходя */
+  keptShare: number;
+  /** Когда он последний раз говорил с будущими клиентами */
+  lastInterview: number;
+  /** Свой генератор случайности: жизнь друга не сдвигает остальную партию */
+  rng: RngState;
+  /** Переписка в телефоне: сообщения друга и ответы основателя. Необязательные поля — их нет в партиях до переписки */
+  inbox?: FriendMsg[];
+  seq?: number;
+  /** Когда друг последний раз спрашивал совета */
+  lastAsk?: number;
+  /** Поручение, которым друг занят */
+  task?: { id: FriendTaskId; untilDay: number } | null;
+  /** Почему ушёл: настроение было на дне или жизнь повернулась иначе */
+  leftWhy?: 'mood' | 'life';
+}
+
+export interface CofounderConfig {
+  /** Доля друга при «поровну» и «60 на 40» */
+  splits: { equal: number; major: number };
+  /** Сколько он даёт продвижению на полном дне — в единицах маркетолога; на подработке — partTime от этого */
+  skill: number;
+  partTime: number;
+  /** Доля зарабатывается vestingDays дней; до cliffDays — ничего */
+  vestingDays: number;
+  cliffDays: number;
+  startMood: number;
+  /** Какую часть разрыва до цели настроение проходит за день */
+  moodSpeed: number;
+  /** Из чего складывается цель настроения */
+  mood: { base: number; launched: number; growing: number; fullTime: number; noMoney: number; lowMoney: number; rush: number; stalled: number };
+  /** Без запуска столько дней — дела стоят */
+  stallDays: number;
+  /** Ниже warnBelow он жалуется; ниже leaveBelow leaveAfterDays дней подряд — уходит */
+  warnBelow: number;
+  leaveBelow: number;
+  leaveAfterDays: number;
+  /** Вероятность, что друг уйдёт за год, при обычном настроении (startMood); при плохом — выше, при хорошем — ниже, в moodHazardPower степени */
+  leavePerYear: number;
+  moodHazardPower: number;
+  /** Уход сооснователя бьёт по команде и репутации */
+  leaveMotivationHit: number;
+  leaveReputationHit: number;
+  /** Во сколько раз сильнее друг продвигает продукт, когда ищет клиентов по поручению */
+  clientsFactor: number;
+  /** До запуска — разговор с клиентами раз в столько дней */
+  interviewEveryDays: number;
+  /** На полный день — когда доход за месяц не меньше стольких «жизней» в городе или после первого раунда */
+  fullTimeRevenue: number;
+}
+
+/** О чём друг спрашивает совета или спорит. pitch — три идеи рекламы по поручению. */
+export type FriendAskId = 'ads' | 'price' | 'hire' | 'rest' | 'feature' | 'pitch';
+/** Поручения другу: придумать рекламу, искать клиентов, поговорить с будущими клиентами, отдохнуть. */
+export type FriendTaskId = 'pitch' | 'clients' | 'talk' | 'rest' | 'post';
+
+/** Сообщение в переписке с другом. Тексты — в файлах перевода по kind и topic; здесь только числа. */
+export interface FriendMsg {
+  id: number;
+  day: number;
+  /** report — итог недели; ask — вопрос с выбором; urgent — срочное; done — поручение выполнено; me — поручение от основателя */
+  kind: 'report' | 'ask' | 'urgent' | 'done' | 'me';
+  topic: string;
+  values?: number[];
+  /** Для вопроса: варианты ответа, до какого дня ждёт и что ответили ('ignored' — не ответили вовремя) */
+  options?: string[];
+  untilDay?: number;
+  answer?: string;
+  /** О чём именно: id функции или кандидата */
+  ref?: string;
+}
+
+export interface CofounderChatConfig {
+  /** Сколько дней друг ждёт ответа */
+  answerDays: number;
+  /** Не чаще чем раз в столько дней — вопрос; дальше — с такой вероятностью в день */
+  askEveryDays: number;
+  askChancePerDay: number;
+  /** Срочное об одном и том же — не чаще */
+  urgentRepeatDays: number;
+  /** Реклама: какую долю дневного дохода друг предлагает тратить и на сколько дней должно хватить денег */
+  adsShare: number;
+  adsRunwayDays: number;
+  /** Цена: с какого числа платящих друг заводит разговор и на сколько предлагает поднять */
+  priceMinPaying: number;
+  priceStep: number;
+  /** Нанять маркетолога: на сколько месяцев зарплаты должно хватать денег */
+  hireRunwayMonths: number;
+  /** Друг просит отдыха, когда настроение ниже */
+  restBelowMood: number;
+  restDays: number;
+  /** Сколько дней занимает каждое поручение */
+  taskDays: Record<FriendTaskId, number>;
+  /** Как ответы меняют настроение друга */
+  mood: { agree: number; refuse: number; refuseRest: number; ignored: number; rested: number; clientsTask: number };
+}
+
+/** Площадки своего канала: короткие ролики, фото с роликами, длинные видео, канал в мессенджере. Названия в игре — свои. */
+export type SocialPlatformId = 'shorts' | 'photo' | 'video' | 'channel';
+/** О чём ролик: польза, юмор, как делаем продукт, прямо про продукт. */
+export type SocialFormat = 'useful' | 'fun' | 'behind' | 'promo';
+
+export interface SocialDay {
+  followers: number;
+  views: number;
+  likes: number;
+  comments: number;
+  clicks: number;
+}
+
+export interface SocialAccount {
+  /** Выходят ли сюда новые ролики */
+  on: boolean;
+  followers: number;
+  /** Всего за всё время */
+  views: number;
+  likes: number;
+  comments: number;
+  /** За последний день */
+  today: SocialDay;
+}
+
+export interface SocialPost {
+  id: number;
+  day: number;
+  platform: SocialPlatformId;
+  format: SocialFormat;
+  /** Сколько просмотров наберёт всего (решено в день выхода) и сколько уже набрал */
+  total: number;
+  views: number;
+  likes: number;
+  comments: number;
+  followers: number;
+  clicks: number;
+  viral: boolean;
+  by: 'founder' | 'friend';
+}
+
+export interface SocialState {
+  rng: RngState;
+  accounts: Record<SocialPlatformId, SocialAccount>;
+  posts: SocialPost[];
+  seq: number;
+  lastPostDay: number;
+  lastPostBy?: 'founder' | 'friend';
+  /** Сколько пользователей пришло из канала за всё время */
+  usersTotal: number;
+}
+
+export interface SocialPlatformDef {
+  /** Какая часть подписчиков видит ролик */
+  followerReach: number;
+  /** Сколько просмотров площадка обычно даёт чужим (середина) и как сильно это гуляет */
+  discovery: number;
+  sigma: number;
+  /** «Залёт»: вероятность и во сколько раз больше */
+  viralChance: number;
+  viralMult: number;
+  /** Какую часть оставшихся просмотров ролик набирает за день */
+  dailyShare: number;
+  /** Доли зрителей: лайк, комментарий, подписка, переход в продукт */
+  likeRate: number;
+  commentRate: number;
+  followRate: number;
+  clickRate: number;
+  /** Множитель охвата для продуктов «для дела» */
+  business: number;
+}
+
+export interface SocialFormatDef {
+  views: number;
+  viral: number;
+  likes: number;
+  comments: number;
+  follow: number;
+  click: number;
+  /** Какая часть подписчиков отписывается сразу */
+  unfollow: number;
+}
+
+export interface SocialConfig {
+  platforms: Record<SocialPlatformId, SocialPlatformDef>;
+  formats: Record<SocialFormat, SocialFormatDef>;
+  /** Силы на ролик: основа, за каждую следующую площадку, за длинное видео */
+  energy: number;
+  energyPerPlatform: number;
+  videoEnergy: number;
+  /** Регулярность: прибавка охвата за каждый день с роликом за две недели, не больше regularMax дней */
+  regularBonus: number;
+  regularMax: number;
+  /** Отписки в день; если ничего не выходит quietDays дней — в quietUnfollow раз больше */
+  unfollowPerDay: number;
+  quietDays: number;
+  quietUnfollow: number;
+  /** Какая часть новых подписчиков других площадок идёт в канал в мессенджере */
+  channelFromOthers: number;
+  /** Из перешедших: после запуска — становятся пользователями, до запуска — подписываются на список ожидания */
+  signupRate: number;
+  waitlistRate: number;
+  /** Сколько основатель работает над продуктом в день, когда снимал */
+  workShareOnPostDay: number;
+}
+
 export type FounderDayId = 'interviews' | 'landing' | 'meetup' | 'gig';
 
 export interface FounderDayConfig {
@@ -1190,6 +1412,8 @@ export interface DayBreakdown {
   opsCost?: number;
   /** Бесплатный приток сегодня упёрся в потолок роста */
   inflowCapped?: boolean;
+  /** Пришли из своего канала (ролики): не ограничены потолком роста — это работа, а не сарафан */
+  social?: number;
   /** Доход от подработки основателя — не входит в доход продукта */
   sideIncome: number;
   expenses: number;
@@ -1302,6 +1526,10 @@ export interface GameState {
   threats?: ThreatsState;
   /** Дела дня основателя. Необязательное поле: в старых сохранениях его нет. */
   founderDay?: FounderDayState;
+  /** Друг-сооснователь. Необязательное поле: нет — основатель один (и во всех старых сохранениях). */
+  cofounder?: CofounderState;
+  /** Свой канал о продукте. Необязательное поле: до первого ролика его нет. */
+  social?: SocialState;
   /** Запросы рынка. Необязательное поле: в старых сохранениях его нет. */
   roadmap?: RoadmapState;
   /** Город, где основана компания. Необязательное поле: в старых сохранениях его нет — тогда всё как в среднем по стране. */
@@ -1348,6 +1576,8 @@ export interface NewGameSetup {
   difficulty: DifficultyId;
   /** Город, где основана компания; без него всё как в среднем по стране */
   cityId?: string;
+  /** Один или с другом, и как поделили компанию; без него — один */
+  cofounder?: CofounderSplit;
 }
 
 export type Command =
@@ -1369,6 +1599,14 @@ export type Command =
   | { type: 'buyTarget'; offer: 'full' | 'low' }
   /** Потратить день основателя на дело вместо кода */
   | { type: 'dayAction'; action: FounderDayId }
+  /** Ответить другу на вопрос */
+  | { type: 'friendAnswer'; msgId: number; option: string }
+  /** Дать другу поручение */
+  | { type: 'friendTask'; task: FriendTaskId }
+  /** Снять ролик и выложить на включённые площадки */
+  | { type: 'socialPost'; format: SocialFormat }
+  /** Включить или выключить площадку */
+  | { type: 'socialToggle'; platform: SocialPlatformId; on: boolean }
   /** Взять запрос рынка в работу */
   | { type: 'takeRequest'; source: RequestSource }
   /** Проверить спрос, прежде чем строить */
@@ -1408,6 +1646,8 @@ export type Command =
 
 export type CommandError =
   | 'gameOver'
+  | 'friendUnavailable'
+  | 'socialUnavailable'
   | 'invalidValue'
   | 'unknownFeature'
   | 'featureAlreadyDone'

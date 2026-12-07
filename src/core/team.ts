@@ -2,6 +2,7 @@
 // Описание формул — в docs/02-economy.md, раздел 16.
 
 import { cityOf, laborMarket, type LaborMarket } from './cities';
+import { cofounderMarketing } from './cofounder';
 import { clamp } from './formulas';
 import { founderWorkPerDay } from './founder';
 import { totalAdSpend } from './marketing';
@@ -88,9 +89,9 @@ export function teamWorkPerDay(team: TeamState, cfg: TeamConfig): number {
 }
 
 /** Множитель притока пользователей от маркетологов: 1 — никого нет. Звезда-маркетолог поднимает и сам потолок. */
-export function marketingBoost(team: TeamState, cfg: TeamConfig): number {
+export function marketingBoost(team: TeamState, cfg: TeamConfig, extra = 0): number {
   const cap = cfg.marketingCap * (1 + starAura(team, 'marketer', cfg));
-  return 1 + Math.min(cap, roleOutput(team, 'marketer', cfg) * cfg.marketingPerPoint);
+  return 1 + Math.min(cap, (roleOutput(team, 'marketer', cfg) + extra) * cfg.marketingPerPoint);
 }
 
 export function payrollPerMonth(team: TeamState): number {
@@ -455,7 +456,7 @@ export function teamView(s: GameState, content: GameContent): TeamView {
     payrollPerMonth: payrollPerMonth(team),
     workPerDay: founder + teamWorkPerDay(team, cfg.team) * rush,
     founderWorkPerDay: founder,
-    marketingBoost: marketingBoost(team, cfg.team),
+    marketingBoost: marketingBoost(team, cfg.team, cofounderMarketing(s, cfg.cofounder)),
     daysToNewCandidates: Math.max(0, cfg.team.candidatesEveryDays - (s.day - team.refreshedDay)),
     market: marketView(s, team.employees.length, content),
   };

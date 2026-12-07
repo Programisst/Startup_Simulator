@@ -9,6 +9,8 @@ import { cutOps } from './ops';
 import { respondThreat } from './threats';
 import { beforePolish, checkRequest, dropRequest, takeRequest } from './roadmap';
 import { doDayAction, waitlistUsersAtLaunch } from './founderDay';
+import { answerFriend, giveFriendTask } from './cofounderChat';
+import { makePost, togglePlatform } from './social';
 import { applyEffects } from './events';
 import { featuresOf } from './features';
 import { coffeeReady, energyOf, focusOf, founderWorkPerDay, taskForTyping, typedTodayOf } from './founder';
@@ -121,6 +123,28 @@ export function applyCommand(state: GameState, cmd: Command, content: GameConten
     case 'dayAction': {
       const next = doDayAction(state, content, cmd.action);
       return next ? { ok: true, state: next } : fail('dayActionUnavailable');
+    }
+
+    case 'socialPost': {
+      const next = makePost(state, content, cmd.format);
+      return next ? { ok: true, state: next } : fail('socialUnavailable');
+    }
+
+    case 'socialToggle': {
+      const next = togglePlatform(state, cmd.platform, cmd.on);
+      return next ? { ok: true, state: next } : fail('invalidValue');
+    }
+
+    case 'friendTask': {
+      const next = giveFriendTask(state, content, cmd.task);
+      return next ? { ok: true, state: next } : fail('friendUnavailable');
+    }
+
+    case 'friendAnswer': {
+      // Согласились с другом — его предложение выполняется обычной командой: проверки те же, что у кнопок.
+      const answered = answerFriend(state, content, cmd.msgId, cmd.option);
+      if (!answered) return fail('friendUnavailable');
+      return answered.command ? applyCommand(answered.state, answered.command, content) : { ok: true, state: answered.state };
     }
 
     case 'takeRequest':
