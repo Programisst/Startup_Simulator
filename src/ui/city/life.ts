@@ -93,6 +93,7 @@ export const WINDOWS: Pane[] = [
   { x: 522, y: 650, w: 57, h: 90, slope: .5 }, { x: 647, y: 713, w: 53, h: 106, slope: .5, opens: .42 }, { x: 770, y: 786, w: 54, h: 108, slope: .5, opens: .4 }, { x: 893, y: 852, w: 59, h: 80, slope: .5 },
   { x: 1195, y: 850, w: 60, h: 92, slope: -.42 }, { x: 1415, y: 746, w: 48, h: 112, slope: -.45 },
   { x: 306, y: 124, w: 40, h: 112, slope: .5 }, { x: 413, y: 181, w: 41, h: 106, slope: .5 }, { x: 308, y: 371, w: 46, h: 62, slope: .5 }, { x: 184, y: 124, w: 44, h: 68, slope: .5 },
+  { x: 1583, y: 810, w: 40, h: 100, slope: .5 },
 ];
 const CAFE = [[60, 312, 95, 329, 95, 418, 60, 400], [108, 335, 179, 370, 179, 440, 108, 432], [192, 378, 213, 385, 226, 373, 241, 366, 241, 432, 192, 428]];
 const CAFE_LAMPS: [number, number][] = [[134, 362], [219, 394]];
@@ -111,6 +112,7 @@ export class CityLife {
   private readonly cast = Array.from({ length: 9 }, () => new Sprites(stranger()));
   private readonly patrons = Array.from({ length: 4 }, () => new Sprites(stranger()));
   private readonly cat: HTMLCanvasElement[] = [];
+  private readonly glass = canvasOf(1, 1); private readonly shade = canvasOf(1, 1);
   private readonly carKinds = [carSprite(0xe3b13f, 'taxi'), carSprite(0x5d86a3, 'car'), carSprite(0xb55a4c, 'car'), carSprite(0xe6dccb, 'van'), carSprite(0x6f8c6c, 'car')];
   private castAt = 0;
   constructor(private readonly back: CanvasImageSource, private readonly street: CanvasImageSource) {
@@ -229,6 +231,32 @@ export class CityLife {
 
   private shape({ x, y, w, h, slope }: Pane, from = 0, to = 1) { return polygon([x, y + h * from, x + w, y + w * slope + h * from, x + w, y + w * slope + h * to, x, y + h * to]); }
 
+  /** Освещённое вечером окно и тени жильцов на шторах. light — картинка только со стёклами. */
+  drawLitWindow(ctx: Ctx, pane: Pane, light: CanvasImageSource, power: number) {
+    if (this.neighbours.some(n => n.pane === pane && n.lean)) return;
+    const x = pane.x - 4, y = Math.round(pane.y - 34), w = pane.w + 8, h = pane.h + 72, g = this.glass.getContext('2d')!;
+    this.glass.width = w; this.glass.height = h;
+    g.drawImage(light, x, y, w, h, 0, 0, w, h);
+    g.globalCompositeOperation = 'source-atop';
+    for (const n of this.neighbours) if (n.pane === pane) {
+      const { sprite, at } = this.passing(n), s = this.shade.getContext('2d')!;
+      this.shade.width = w; this.shade.height = h;
+      s.translate(-x, -y); n.sprites.draw(s, at, sprite, .84); s.setTransform(1, 0, 0, 1, 0, 0);
+      s.globalCompositeOperation = 'source-in'; s.fillStyle = '#7a3f2c'; s.fillRect(0, 0, w, h);
+      g.globalAlpha = .62; g.drawImage(this.shade, 0, 0);
+    }
+    ctx.globalAlpha = power; ctx.drawImage(this.glass, x, y); ctx.globalAlpha = 1;
+  }
+
+  /** Сосед проходит по комнате за стеклом. */
+  private passing({ pane, sprites, age, span, from, to }: Neighbour) {
+    const u = from + (to - from) * age / span, f = Math.floor(age * 11) % STEPS, way = to > from;
+    return {
+      at: { x: pane.x + pane.w * u, y: pane.y + pane.w * u * pane.slope + pane.h * .52 + 104 },
+      sprite: sprites.get('walk' + f, pane.slope > 0 ? (way ? 0 : Math.PI) : (way ? -Math.PI / 2 : Math.PI / 2), () => walkPose(f / STEPS * Math.PI * 2, .9)),
+    };
+  }
+
   private drawWindows(ctx: Ctx, dark: number) {
     for (const n of this.neighbours) {
       const { pane } = n, t = n.age / n.span;
@@ -246,11 +274,10 @@ export class CityLife {
         ctx.fillStyle = 'rgba(0,0,0,0)';
       } else {
         ctx.clip(this.shape(pane));
-        const u = n.from + (n.to - n.from) * t, x = pane.x + pane.w * u, y = pane.y + pane.w * u * pane.slope + pane.h * .52;
-        // Сосед проходит по комнате за стеклом; рамы остаются спереди.
-        const f = Math.floor(n.age * 11) % STEPS, way = n.to > n.from;
+        // Рамы остаются спереди.
+        const { sprite, at } = this.passing(n);
         ctx.globalAlpha = .62;
-        n.sprites.draw(ctx, { x, y: y + 104 }, n.sprites.get('walk' + f, pane.slope > 0 ? (way ? 0 : Math.PI) : (way ? -Math.PI / 2 : Math.PI / 2), () => walkPose(f / STEPS * Math.PI * 2, .9)), .84);
+        n.sprites.draw(ctx, at, sprite, .84);
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(this.back, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .34; ctx.drawImage(this.back, 0, 0); ctx.globalAlpha = 1;
       }
       ctx.restore();

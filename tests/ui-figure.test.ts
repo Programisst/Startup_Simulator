@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AVATAR_FIELDS, AVATAR_OPTIONS, DEFAULT_APPEARANCE, fieldMatters } from '../src/ui/avatar/model';
 import { FigureBuffer, renderFigure } from '../src/ui/figure/figure';
-import { bedPose, blendPose, coffeePose, idlePose, liePose, sitPose, walkPose } from '../src/ui/figure/poses';
+import { bedPose, blendPose, coffeePose, fittingPose, fittingTurn, idlePose, liePose, sitPose, walkPose } from '../src/ui/figure/poses';
 
 const draw = (pose = idlePose(1), heading = Math.PI / 4, look = DEFAULT_APPEARANCE) => {
   const buffer = new FigureBuffer(120, 130, 60, 110);
@@ -31,6 +31,12 @@ const pieces = (b: FigureBuffer) => {
 };
 
 describe('Фигура основателя', () => {
+  it('в редакторе не дрожит: за минуту меняются только веки', () => {
+    const still = new Set(Array.from({ length: 600 }, (_, i) => JSON.stringify({ ...fittingPose(i / 10), eyes: 0 })));
+    expect(still.size).toBe(1);
+    expect(new Set(Array.from({ length: 600 }, (_, i) => fittingPose(i / 10).eyes)).size).toBe(2);
+    expect(fittingTurn(.26)).toBe(fittingTurn(.28));
+  });
   it('цельная в любой позе и при любом повороте', () => {
     for (let turn = 0; turn < 8; turn++) for (const pose of [idlePose(.3), walkPose(1.1, 1), walkPose(2.7, 1), sitPose(.4, true), coffeePose(.5), liePose(0), blendPose(idlePose(1), sitPose(0, false), .5)]) {
       expect(pieces(draw(pose, turn * Math.PI / 4))).toBe(1);

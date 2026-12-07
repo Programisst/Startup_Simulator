@@ -41,6 +41,15 @@ export function idlePose(time: number): FigurePose {
   return p;
 }
 
+/** Примерочная: стоит неподвижно и только моргает — вблизи любое дыхание на долю точки видно как дрожь. */
+export function fittingPose(time: number): FigurePose {
+  const p = base();
+  p.eyes = blink(time);
+  return p;
+}
+/** Поворот в примерочной идёт ступенями: между ними рисунок не меняется. */
+export const fittingTurn = (turn: number) => Math.round(turn / (Math.PI / 24)) * (Math.PI / 24);
+
 /** phase — радианы, полный шаг левой и правой = 2π; amount — сила шага (разгон и торможение). */
 export function walkPose(phase: number, amount: number): FigurePose {
   const p = base(), s = Math.sin(phase);

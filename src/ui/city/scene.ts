@@ -3,7 +3,7 @@ import { FigureBuffer, renderFigure } from '../figure/figure';
 import { bedPose, blendPose, coffeePose, ease, idlePose, sitPose, walkPose, type FigurePose } from '../figure/poses';
 import type { Point, Pose } from '../isometric/raster';
 import { drawBlanket } from './blanket';
-import { BED, chairShift, CITY, COVERS, INSIDE, isBehind, onCity, SCREEN, SKYLINE } from './layout';
+import { BED, chairShift, CITY, COVERS, DESK_LAMP, FAR_WINDOWS, INSIDE, isBehind, onCity, SCREEN, SKYLINE } from './layout';
 import { CityLife, WINDOWS } from './life';
 import { cityLight } from './light';
 
@@ -100,8 +100,6 @@ export async function createCity(canvas: HTMLCanvasElement) {
   sprite.width = buffer.width; sprite.height = buffer.height;
   const spriteContext = sprite.getContext('2d')!;
   const shapes = COVERS.map(({ shape }) => outline(shape)), inside = outline(INSIDE), skyline = SKYLINE.map(outline);
-  // Огни далёкого города в окне: каждый загорается в своё время.
-  const sparks = Array.from({ length: 30 }, (_, i) => ({ x: i % 2 ? 1275 + (i * 47 % 125) : 1180 + (i * 31 % 76), y: i % 2 ? 388 + (i * 29 % 43) : 303 + (i * 17 % 19), on: .35 + (i * 13 % 50) / 100 }));
   let time = 0, typed = 0;
 
   function person(look: AvatarAppearance, pose: FigurePose, heading: number, at: Point, shadow: number) {
@@ -168,18 +166,17 @@ export async function createCity(canvas: HTMLCanvasElement) {
     if (dark > .02) {
       // Соседи включают свет не все разом: у каждого окна свой час.
       const hour = minutes / 60 % 24, late = hour < 12 ? hour + 24 : hour;
-      ctx.globalAlpha = dark; ctx.save();
+      // Кафе, фонарь и мансарда зажигаются с темнотой.
       const rest = new Path2D(); rest.rect(0, 0, CITY.width, CITY.height);
-      WINDOWS.forEach(w => rest.rect(w.x - 34, w.y - 46, w.w + 66, w.h + 110)); ctx.clip(rest, 'evenodd'); ctx.drawImage(lights, 0, 0); ctx.restore();
-      ctx.globalCompositeOperation = 'source-over';
+      WINDOWS.forEach(w => rest.rect(w.x - 4, w.y - 34, w.w + 8, w.h + 72));
+      ctx.globalAlpha = ease((dark - .12) * 2.4); ctx.save(); ctx.clip(rest, 'evenodd'); ctx.drawImage(lights, 0, 0); ctx.restore();
       WINDOWS.forEach((w, i) => {
-        const on = ease((dark - .15 - i * 37 % 10 * .05) * 5) * (1 - .9 * ease((late - 22.6 - i * 53 % 10 * .42) * 4));
+        const on = ease((dark - .12 - i * 37 % 10 * .045) * 3) * (1 - ease((late - 22.6 - i * 53 % 10 * .42) * 4));
         if (on <= .01) return;
-        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = on * Math.min(1, dark * 1.4);
-        ctx.save(); ctx.clip(outline([w.x - 1, w.y, w.x + w.w + 1, w.y + w.w * w.slope, w.x + w.w + 1, w.y + w.w * w.slope + w.h + 10, w.x - 1, w.y + w.h + 10])); ctx.drawImage(lights, 0, 0); ctx.restore();
-        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'screen';
-        const tv = i % 4 === 1, flick = tv ? .7 + Math.sin(time * 7 + i) * Math.sin(time * 3.3) * .3 : 1;
-        glow(w.x + w.w / 2, w.y + w.h * .6, 92, tv ? '130,170,255' : '255,178,96', .28 * on * dark * flick);
+        ctx.globalCompositeOperation = 'source-over';
+        life.drawLitWindow(ctx, w, lights, on * .94);
+        ctx.globalCompositeOperation = 'screen';
+        glow(w.x + w.w / 2, w.y + w.h * .6, 96, '255,170,92', .2 * on * dark);
       });
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'screen';
       const flicker = 1 + Math.sin(time * 2.3) * .03, lamps = ease((dark - .3) * 4);
@@ -187,13 +184,26 @@ export async function createCity(canvas: HTMLCanvasElement) {
       glow(160, 395, 190, '255,176,92', .5 * dark);
       for (const [x, y, r] of [[134, 362, 20], [219, 394, 20], [432, 618, 26]] as const) glow(x, y, r, '255,236,180', .95 * dark);
       for (let k = 0; k < 3 && lamps > .5; k++) { ctx.fillStyle = 'rgba(255,240,200,.8)'; ctx.fillRect(Math.round(432 + Math.sin(time * (2.1 + k) + k * 2) * 26), Math.round(616 + Math.cos(time * (2.7 + k * .6) + k) * 20), 3, 3); }
-      for (const s of sparks) if (dark > s.on) { ctx.fillStyle = `rgba(255,214,130,${.85 * Math.min(1, (dark - s.on) * 4)})`; ctx.fillRect(s.x, s.y, 2, 3); }
+      ctx.globalCompositeOperation = 'source-over';
+      // Далёкий город: свет только в настоящих окнах домов, загораются и гаснут по одному.
+      FAR_WINDOWS.forEach(([x, y, w, h], i) => {
+        const on = ease((dark - .3 - i * 29 % 17 * .035) * 4) * (i % 3 ? 1 - ease((late - 23 - i * 41 % 13 * .35) * 3) : 1);
+        if (on <= .01) return;
+        ctx.fillStyle = `rgba(${i % 4 === 1 ? '255,232,190' : '250,192,110'},${.8 * on})`; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = `rgba(255,186,104,${.1 * on})`; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+      });
+      ctx.globalCompositeOperation = 'screen';
       if (typing) glow(1195, 420, 230, '120,170,255', .42 * dark);
       ctx.globalCompositeOperation = 'source-over';
     }
     if (lamp) {
       ctx.globalCompositeOperation = 'soft-light'; glow(650, 370, 560, '255,206,130', .3 + dark * .35);
       ctx.globalCompositeOperation = 'screen'; glow(595, 312, 330, '255,180,96', .1 + dark * .16);
+      // Лампа на столе: плафон светится, на столешнице — круг света.
+      const { x, y, spot } = DESK_LAMP, bright = .25 + dark * .6;
+      ctx.save(); ctx.translate(spot.x, spot.y); ctx.scale(1, .5); glow(0, 0, 74, '255,206,130', .6 * bright); ctx.restore();
+      glow(x, y, 60, '255,200,120', .4 * bright);
+      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(255,240,196,${bright})`; ctx.beginPath(); ctx.ellipse(x, y, 16, 4, 0, 0, 7); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
     }
   }

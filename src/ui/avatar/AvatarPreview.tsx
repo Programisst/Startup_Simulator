@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createCity } from '../city/scene';
 import { FigureBuffer, renderFigure } from '../figure/figure';
-import { idlePose } from '../figure/poses';
+import { fittingPose, fittingTurn } from '../figure/poses';
 import { officeLayouts } from '../isometric/layout';
 import { OfficeMotion, OfficeNavigation } from '../isometric/movement';
 import type { AvatarAppearance } from './model';
@@ -23,12 +23,13 @@ export function AvatarPreview(props: Props) {
     const { art, spawn, coffee, rest } = officeLayouts.home;
     const nav = new OfficeNavigation(art), room = document.createElement('canvas');
     const full = new FigureBuffer(230, 300, 115, 268, 3.5), close = new FigureBuffer(230, 330, 115, 378, 6.4), print = document.createElement('canvas');
-    const blur = document.createElement('canvas'); blur.width = 500; blur.height = 280; let blurAt = -1e9;
+    const blur = document.createElement('canvas'); blur.width = 500; blur.height = 280; let blurred = false;
     let turn = -.25, spin = 0, drag: number | null = null, changed = 0, shown = live.current.appearance;
     const onDown = (e: PointerEvent) => { drag = e.clientX; element.setPointerCapture(e.pointerId); };
     const onMove = (e: PointerEvent) => { if (drag === null) return; spin = (drag - e.clientX) * .012; turn += spin; drag = e.clientX; };
     const onUp = () => { drag = null; };
     element.addEventListener('pointerdown', onDown); element.addEventListener('pointermove', onMove); element.addEventListener('pointerup', onUp); element.addEventListener('pointercancel', onUp);
+    let printed: { sheet: string; look: AvatarAppearance | null } = { sheet: '', look: null };
     let motion = new OfficeMotion(nav, 0, spawn), action: PreviewAction | null = null;
     let last = 0, cycle = 0, zoom = live.current.view === 'room' ? 0 : 1, sleeping = false, leg = 0, camX = 0, camY = 0;
     void createCity(room).then(city => {
@@ -70,11 +71,10 @@ export function AvatarPreview(props: Props) {
           const time = reduced.matches ? 1 : now / 1000, face = current.view === 'face', buffer = face ? close : full;
           if (shown !== current.appearance) { shown = current.appearance; changed = now; }
           if (drag === null && Math.abs(spin) > .0005) { turn += spin; spin *= Math.exp(-dt * 5); }
-          const glad = reduced.matches ? 0 : Math.max(0, 1 - (now - changed) / 650) * (changed ? 1 : 0), hop = Math.abs(Math.sin(glad * Math.PI * 2)) * glad * (face ? 3 : 9);
-          const pose = idlePose(1.2 + time % 4);
-          if (glad > 0) { const up = Math.sin(glad * Math.PI) * .5; pose.armL = { ...pose.armL, swing: .04 + up * .5, out: .2 + up }; pose.armR = { ...pose.armR, swing: .04 + up * .5, out: .2 + up }; pose.brow = up; pose.nod = up * .25; }
+          // Радуется обновке одним мягким прыжком: рисунок едет целиком, точки внутри не меняются.
+          const since = changed && !reduced.matches ? (now - changed) / 380 : 1, hop = since < 1 ? Math.sin(since * Math.PI) * (face ? 2 : 5) : 0;
           context.globalAlpha = zoom;
-          if (now - blurAt > 400) { blurAt = now; const b = blur.getContext('2d')!; b.filter = 'blur(6px)'; b.drawImage(room, 420, 150, 1000, 560, -8, -8, blur.width + 16, blur.height + 16); }
+          if (!blurred) { blurred = true; const b = blur.getContext('2d')!; b.filter = 'blur(6px)'; b.drawImage(room, 420, 150, 1000, 560, -8, -8, blur.width + 16, blur.height + 16); }
           context.imageSmoothingQuality = 'high'; context.drawImage(blur, -20, -20, width + 40, height + 40);
           context.fillStyle = 'rgba(58,38,34,.34)'; context.fillRect(0, 0, width, height);
           const light = context.createRadialGradient(width / 2, height * .45, 0, width / 2, height * .45, Math.max(width, height) * .6);
@@ -82,12 +82,17 @@ export function AvatarPreview(props: Props) {
           const cell = Math.max(1, Math.floor(Math.min(width / 190, height / (face ? 290 : 330)) * dpr * 2) / 2) / dpr;
           const x = Math.round(width / 2), y = face ? Math.round(height * .5 + (buffer.oy - 112) * cell) : Math.round(height * .5 + 112 * cell);
           if (!face) for (const [rx, ry, oy, color] of [[78, 30, 14, '#5c3f2f'], [78, 30, 5, '#a87850'], [70, 26, 4, '#c08d5f'], [34, 13, 1, 'rgba(60,34,30,.4)']] as const) { context.fillStyle = color; context.beginPath(); context.ellipse(x, y + oy * cell, rx * cell, ry * cell, 0, 0, 7); context.fill(); }
-          renderFigure(buffer, current.appearance, pose, Math.PI / 4 + turn);
-          if (print.width !== buffer.width || print.height !== buffer.height) { print.width = buffer.width; print.height = buffer.height; }
-          print.getContext('2d')!.putImageData(new ImageData(buffer.rgba, buffer.width, buffer.height), 0, 0);
+          // Перерисовываем, только когда что-то изменилось: иначе край волос дрожит.
+          const pose = fittingPose(time), heading = Math.PI / 4 + fittingTurn(turn), sheet = `${heading} ${pose.eyes} ${face}`;
+          if (sheet !== printed.sheet || printed.look !== current.appearance) {
+            printed = { sheet, look: current.appearance };
+            renderFigure(buffer, current.appearance, pose, heading);
+            if (print.width !== buffer.width || print.height !== buffer.height) { print.width = buffer.width; print.height = buffer.height; }
+            print.getContext('2d')!.putImageData(new ImageData(buffer.rgba, buffer.width, buffer.height), 0, 0);
+          }
           context.save();
           context.imageSmoothingEnabled = false;
-          context.drawImage(print, x - buffer.ox * cell, y - (buffer.oy + hop) * cell, buffer.width * cell, buffer.height * cell);
+          context.drawImage(print, x - buffer.ox * cell, y - buffer.oy * cell - Math.round(hop * cell * dpr) / dpr, buffer.width * cell, buffer.height * cell);
           context.restore(); context.globalAlpha = 1;
         }
         element.dataset.ready = 'true'; element.dataset.pose = sleeping ? 'sleeping' : motion.pose.kind;
