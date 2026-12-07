@@ -1,6 +1,7 @@
 // Силы основателя: работа утомляет, усталый работает медленнее, отдых и кофе меняют темп.
 // Описание — в docs/02-economy.md, раздел 19.
 
+import { postedToday } from './social';
 import { clamp } from './formulas';
 import { featuresOf } from './features';
 import type { FounderConfig, GameConfig, GameContent, GameState, Task } from './types';
@@ -42,7 +43,9 @@ export function founderWorkPerDay(s: GameState, cfg: GameConfig): number {
   if (s.resting || s.founderDay?.day === s.day) return 0;
   const coffee = coffeeActive(s) ? cfg.founder.coffeeBoost : 1;
   const focus = 1 + cfg.founder.focusBonus * focusOf(s);
-  return cfg.founderSkill * (1 - s.sideJobShare) * energyFactor(energyOf(s), cfg.founder) * coffee * focus;
+  // Снимал ролик — над продуктом полдня.
+  const filming = postedToday(s) ? cfg.social.workShareOnPostDay : 1;
+  return cfg.founderSkill * (1 - s.sideJobShare) * energyFactor(energyOf(s), cfg.founder) * coffee * focus * filming;
 }
 
 /** Был ли у основателя сегодня рабочий день: есть задачи или подработка. */

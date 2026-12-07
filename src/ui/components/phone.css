@@ -489,3 +489,72 @@
 .ph-input .ph-chip:disabled {
   opacity: 0.5;
 }
+
+/* Вкладки телефона и «Соцсети». Простой вид — нужно оформление. */
+.ph-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px 10px;
+}
+.ph-tabs button {
+  flex: 1;
+  padding: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: 500 12px/1.2 var(--font-game);
+  cursor: pointer;
+}
+.ph-tabs button.active {
+  background: var(--sun);
+  color: var(--ink);
+}
+.ph-social {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 10px 12px;
+  font: 12px/1.35 var(--font-game);
+}
+.ph-social-lead {
+  opacity: 0.75;
+  margin: 4px 0 8px;
+}
+.ph-social-card {
+  margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.ph-social-card.off {
+  opacity: 0.55;
+}
+.ph-social-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ph-social-card small,
+.ph-social-post small {
+  display: block;
+  opacity: 0.75;
+}
+.ph-social-card p {
+  margin: 4px 0;
+}
+.ph-social .positive {
+  color: #6fcf6f;
+}
+.ph-social .negative {
+  color: #ff7b72;
+}
+.ph-social-post {
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ph-social-post q {
+  display: block;
+  margin-top: 2px;
+  font-style: italic;
+  opacity: 0.85;
+}

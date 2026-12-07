@@ -9,6 +9,7 @@ import { featuresOf } from './features';
 import { clamp } from './formulas';
 import { founderDayOf } from './founderDay';
 import { officeOf } from './office';
+import { makePost, postBlock } from './social';
 import { nextFloat, nextInt } from './rng';
 import { teamOf } from './team';
 import type { Command, CofounderState, FriendAskId, FriendMsg, FriendTaskId, GameContent, GameState } from './types';
@@ -110,6 +111,7 @@ function taskBlock(s: GameState, content: GameContent, id: FriendTaskId): Friend
   if (openAsk(s)) return 'asking';
   if ((id === 'pitch' || id === 'clients') && !s.launched) return 'notLaunched';
   if (id === 'talk' && s.launched) return 'launched';
+  if (id === 'post' && postBlock(s, content, true) !== null) return 'busy';
   if (id === 'talk' && founderDayOf(s).interviews >= content.config.founderDay.interviewsMax) return 'limit';
   return null;
 }
@@ -202,6 +204,14 @@ export function stepCofounderChat(s: GameState, content: GameContent): void {
         ideas.length > 0
           ? push(c, s, { kind: 'ask', topic: 'pitch', options: [...ideas.map((d) => d.id), 'no'], values: ideas.map((d) => campaignCost(s, d)), untilDay: s.day + cfg.answerDays })
           : push(c, s, { kind: 'done', topic: 'pitchNone' });
+    } else if (done === 'post') {
+      // Друг снял ролик сам: полезный — так он видит продукт. Силы основателя не тратятся.
+      const posted = makePost(s, content, 'useful', true);
+      if (posted) {
+        s.social = posted.social;
+        s.news = posted.news;
+      }
+      c = push(c, s, { kind: 'done', topic: posted ? 'post' : 'postNone' });
     } else if (done === 'rest') {
       c = withMood(c, cfg.mood.rested);
       c = push(c, s, { kind: 'done', topic: done });
@@ -253,7 +263,7 @@ export function friendChatView(s: GameState, content: GameContent): FriendChatVi
   if (!c) return null;
   const cfg = content.config.cofounderChat;
   const task = friendTask(s);
-  const ids: FriendTaskId[] = ['pitch', 'clients', 'talk', 'rest'];
+  const ids: FriendTaskId[] = ['pitch', 'clients', 'talk', 'post', 'rest'];
   return {
     messages: c.inbox ?? [],
     ask: openAsk(s),

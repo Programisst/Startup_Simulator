@@ -687,6 +687,7 @@ export interface GameConfig {
   founderDay: FounderDayConfig;
   cofounder: CofounderConfig;
   cofounderChat: CofounderChatConfig;
+  social: SocialConfig;
   startReputation: number;
   startCapacity: number;
   capacityTiers: number[];
@@ -785,7 +786,7 @@ export interface CampaignsState {
 /** Заметное событие дня для ленты: мир откликается на то, что делает игрок. */
 export interface NewsItem {
   day: number;
-  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay' | 'cofounder';
+  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay' | 'cofounder' | 'social';
   /** Число, о котором новость: пользователей, платящих, долларов; для звезды — число, по которому подбирается имя */
   value?: number;
   /** Для готовой функции — её id */
@@ -1092,7 +1093,7 @@ export interface CofounderConfig {
 /** О чём друг спрашивает совета или спорит. pitch — три идеи рекламы по поручению. */
 export type FriendAskId = 'ads' | 'price' | 'hire' | 'rest' | 'feature' | 'pitch';
 /** Поручения другу: придумать рекламу, искать клиентов, поговорить с будущими клиентами, отдохнуть. */
-export type FriendTaskId = 'pitch' | 'clients' | 'talk' | 'rest';
+export type FriendTaskId = 'pitch' | 'clients' | 'talk' | 'rest' | 'post';
 
 /** Сообщение в переписке с другом. Тексты — в файлах перевода по kind и topic; здесь только числа. */
 export interface FriendMsg {
@@ -1133,6 +1134,112 @@ export interface CofounderChatConfig {
   taskDays: Record<FriendTaskId, number>;
   /** Как ответы меняют настроение друга */
   mood: { agree: number; refuse: number; refuseRest: number; ignored: number; rested: number; clientsTask: number };
+}
+
+/** Площадки своего канала: короткие ролики, фото с роликами, длинные видео, канал в мессенджере. Названия в игре — свои. */
+export type SocialPlatformId = 'shorts' | 'photo' | 'video' | 'channel';
+/** О чём ролик: польза, юмор, как делаем продукт, прямо про продукт. */
+export type SocialFormat = 'useful' | 'fun' | 'behind' | 'promo';
+
+export interface SocialDay {
+  followers: number;
+  views: number;
+  likes: number;
+  comments: number;
+  clicks: number;
+}
+
+export interface SocialAccount {
+  /** Выходят ли сюда новые ролики */
+  on: boolean;
+  followers: number;
+  /** Всего за всё время */
+  views: number;
+  likes: number;
+  comments: number;
+  /** За последний день */
+  today: SocialDay;
+}
+
+export interface SocialPost {
+  id: number;
+  day: number;
+  platform: SocialPlatformId;
+  format: SocialFormat;
+  /** Сколько просмотров наберёт всего (решено в день выхода) и сколько уже набрал */
+  total: number;
+  views: number;
+  likes: number;
+  comments: number;
+  followers: number;
+  clicks: number;
+  viral: boolean;
+  by: 'founder' | 'friend';
+}
+
+export interface SocialState {
+  rng: RngState;
+  accounts: Record<SocialPlatformId, SocialAccount>;
+  posts: SocialPost[];
+  seq: number;
+  lastPostDay: number;
+  lastPostBy?: 'founder' | 'friend';
+  /** Сколько пользователей пришло из канала за всё время */
+  usersTotal: number;
+}
+
+export interface SocialPlatformDef {
+  /** Какая часть подписчиков видит ролик */
+  followerReach: number;
+  /** Сколько просмотров площадка обычно даёт чужим (середина) и как сильно это гуляет */
+  discovery: number;
+  sigma: number;
+  /** «Залёт»: вероятность и во сколько раз больше */
+  viralChance: number;
+  viralMult: number;
+  /** Какую часть оставшихся просмотров ролик набирает за день */
+  dailyShare: number;
+  /** Доли зрителей: лайк, комментарий, подписка, переход в продукт */
+  likeRate: number;
+  commentRate: number;
+  followRate: number;
+  clickRate: number;
+  /** Множитель охвата для продуктов «для дела» */
+  business: number;
+}
+
+export interface SocialFormatDef {
+  views: number;
+  viral: number;
+  likes: number;
+  comments: number;
+  follow: number;
+  click: number;
+  /** Какая часть подписчиков отписывается сразу */
+  unfollow: number;
+}
+
+export interface SocialConfig {
+  platforms: Record<SocialPlatformId, SocialPlatformDef>;
+  formats: Record<SocialFormat, SocialFormatDef>;
+  /** Силы на ролик: основа, за каждую следующую площадку, за длинное видео */
+  energy: number;
+  energyPerPlatform: number;
+  videoEnergy: number;
+  /** Регулярность: прибавка охвата за каждый день с роликом за две недели, не больше regularMax дней */
+  regularBonus: number;
+  regularMax: number;
+  /** Отписки в день; если ничего не выходит quietDays дней — в quietUnfollow раз больше */
+  unfollowPerDay: number;
+  quietDays: number;
+  quietUnfollow: number;
+  /** Какая часть новых подписчиков других площадок идёт в канал в мессенджере */
+  channelFromOthers: number;
+  /** Из перешедших: после запуска — становятся пользователями, до запуска — подписываются на список ожидания */
+  signupRate: number;
+  waitlistRate: number;
+  /** Сколько основатель работает над продуктом в день, когда снимал */
+  workShareOnPostDay: number;
 }
 
 export type FounderDayId = 'interviews' | 'landing' | 'meetup' | 'gig';
@@ -1305,6 +1412,8 @@ export interface DayBreakdown {
   opsCost?: number;
   /** Бесплатный приток сегодня упёрся в потолок роста */
   inflowCapped?: boolean;
+  /** Пришли из своего канала (ролики): не ограничены потолком роста — это работа, а не сарафан */
+  social?: number;
   /** Доход от подработки основателя — не входит в доход продукта */
   sideIncome: number;
   expenses: number;
@@ -1419,6 +1528,8 @@ export interface GameState {
   founderDay?: FounderDayState;
   /** Друг-сооснователь. Необязательное поле: нет — основатель один (и во всех старых сохранениях). */
   cofounder?: CofounderState;
+  /** Свой канал о продукте. Необязательное поле: до первого ролика его нет. */
+  social?: SocialState;
   /** Запросы рынка. Необязательное поле: в старых сохранениях его нет. */
   roadmap?: RoadmapState;
   /** Город, где основана компания. Необязательное поле: в старых сохранениях его нет — тогда всё как в среднем по стране. */
@@ -1492,6 +1603,10 @@ export type Command =
   | { type: 'friendAnswer'; msgId: number; option: string }
   /** Дать другу поручение */
   | { type: 'friendTask'; task: FriendTaskId }
+  /** Снять ролик и выложить на включённые площадки */
+  | { type: 'socialPost'; format: SocialFormat }
+  /** Включить или выключить площадку */
+  | { type: 'socialToggle'; platform: SocialPlatformId; on: boolean }
   /** Взять запрос рынка в работу */
   | { type: 'takeRequest'; source: RequestSource }
   /** Проверить спрос, прежде чем строить */
@@ -1532,6 +1647,7 @@ export type Command =
 export type CommandError =
   | 'gameOver'
   | 'friendUnavailable'
+  | 'socialUnavailable'
   | 'invalidValue'
   | 'unknownFeature'
   | 'featureAlreadyDone'

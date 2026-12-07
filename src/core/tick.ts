@@ -35,6 +35,7 @@ import { completeRequest } from './roadmap';
 import { stepFounderDay } from './founderDay';
 import { cofounderMarketing, cofounderSalaryPerMonth, stepCofounder } from './cofounder';
 import { stepCofounderChat } from './cofounderChat';
+import { stepSocial } from './social';
 import { freeInflowCapPerDay, growthBoost } from './growth';
 import { nextInt, nextRange, type RngState } from './rng';
 import { marketingBoost, payrollPerMonth, sloppyDevelopers, stepTeam, teamOf, teamWorkPerDay } from './team';
@@ -190,6 +191,8 @@ export function tick(state: GameState, content: GameContent): GameState {
   const m = s.market;
   // Страница со списком ожидания: до запуска её находят так же, как продукт, и часть людей подписывается.
   if (!s.launched) stepFounderDay(s, content, organicPerDay(m, s.users, s.reputation) * cfg.pace.acquisition);
+  // Свой канал до запуска: ролики набирают просмотры и подписчиков, а перешедшие — подписываются на список ожидания.
+  if (!s.launched) stepSocial(s, content);
   const over = overload(s.users, s.capacity);
   const b: DayBreakdown = {
     paid: 0,
@@ -256,7 +259,10 @@ export function tick(state: GameState, content: GameContent): GameState {
       b.viral *= cap / freeInflow;
       b.inflowCapped = true;
     }
-    b.newUsers = Math.min(b.paid + b.organic + b.viral, Math.max(0, m.marketSize - s.users));
+    // Свой канал: зрители, перешедшие в продукт. Это работа основателя, а не сарафан — потолок роста её не ограничивает.
+    const social = stepSocial(s, content);
+    if (social > 0) b.social = social;
+    b.newUsers = Math.min(b.paid + b.organic + b.viral + social, Math.max(0, m.marketSize - s.users));
 
     const churn = churnMonthly(m, s.quality, over, s.bugs) * modifierFactor(s, 'churn') * pressure.churn;
     const free = s.users - s.paying;

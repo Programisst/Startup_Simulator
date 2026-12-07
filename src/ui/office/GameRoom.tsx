@@ -3,7 +3,7 @@
 import { Component, lazy, Suspense, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { content } from '../../content';
-import { founderDaysView, milestoneView, roomView, typedTodayOf, type GameState } from '../../core';
+import { FORMATS, founderDaysView, milestoneView, roomView, socialView, typedTodayOf, type FounderDayId, type GameState, type SocialFormat } from '../../core';
 import { sceneForOffice } from '../isometric/state';
 import type { RoomLink } from '../apartment/link';
 import { useFeedText } from '../components/Feed';
@@ -168,20 +168,36 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
     dayActions: founderDaysView(game, content)
       .actions.filter((a) => a.id !== 'landing')
       .map((a) => ({
-        id: a.id,
+        id: a.id as string,
         place: a.id === 'interviews' ? ('window' as const) : ('door' as const),
         title: t(`founderDay.items.${a.id}.name`),
         detail: [t('founderDay.cost', { energy: a.energy }), a.cost > 0 ? money(a.cost) : a.id === 'gig' ? `+${money(a.value)}` : ''].filter(Boolean).join(' · '),
         blocked: a.blocked === null ? null : a.blocked === 'done' ? t('room.dayAction.doneToday') : t(`founderDay.blocked.${a.blocked}`, { days: a.waitDays }),
         away: t(`room.dayAction.away.${a.id}`),
-      })),
+      }))
+      // У окна светло — здесь же снимают ролики для своего канала. Ролик выходит на все включённые площадки.
+      .concat(
+        FORMATS.map((format) => {
+          const social = socialView(game, content);
+          return {
+            id: `post:${format}`,
+            place: 'window' as const,
+            title: t('room.dayAction.post', { format: t(`social.formats.${format}`) }),
+            detail: t('room.dayAction.postDetail', { energy: social.energy, hint: t(`social.formatHints.${format}`) }),
+            blocked: social.blocked === null ? null : social.blocked === 'done' ? t('room.dayAction.doneToday') : t(`social.blocked.${social.blocked}`),
+            away: t('room.dayAction.postAway'),
+          };
+        }),
+      ),
     doDayAction: (id) => {
       const before = useStore.getState().game;
-      dispatch({ type: 'dayAction', action: id });
+      const post = id.startsWith('post:') ? (id.slice(5) as SocialFormat) : null;
+      dispatch(post ? { type: 'socialPost', format: post } : { type: 'dayAction', action: id as FounderDayId });
       const after = useStore.getState().game;
-      if (!before || !after || after === before || after.founderDay?.day !== before.day) return null;
+      const done = post ? after?.social?.lastPostDay === before?.day : after?.founderDay?.day === before?.day;
+      if (!before || !after || after === before || !done) return null;
       const item = after.news?.at(-1);
-      const text = item?.kind === 'founderDay' ? feedText(item) : '';
+      const text = item?.kind === 'founderDay' || item?.kind === 'social' ? feedText(item) : '';
       // Дело заняло весь день — наступает следующий.
       stepDay();
       return text;

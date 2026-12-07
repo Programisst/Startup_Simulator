@@ -316,8 +316,37 @@ export const config: GameConfig = {
     hireRunwayMonths: 6,
     restBelowMood: 45,
     restDays: 3,
-    taskDays: { pitch: 1, clients: 7, talk: 2, rest: 3 },
+    taskDays: { pitch: 1, clients: 7, talk: 2, rest: 3, post: 1 },
     mood: { agree: 4, refuse: -6, refuseRest: -10, ignored: -8, rested: 12, clientsTask: -4 },
+  },
+  // Свой канал о продукте (docs/02-economy.md, раздел 42). Вовлечённость как в отчётах площадок за 2025 год
+  // (Dash Social): короткие ролики 4–5%, фото и ролики около 3%, длинные видео около 3–4%; пост в канале
+  // в мессенджере видят 20–40% подписчиков. Просмотры чужих — середина и разброс: почти все ролики набирают мало.
+  social: {
+    platforms: {
+      shorts: { followerReach: 0.2, discovery: 500, sigma: 1.3, viralChance: 0.03, viralMult: 60, dailyShare: 0.6, likeRate: 0.045, commentRate: 0.003, followRate: 0.004, clickRate: 0.002, business: 0.6 },
+      photo: { followerReach: 0.3, discovery: 200, sigma: 1.1, viralChance: 0.015, viralMult: 30, dailyShare: 0.5, likeRate: 0.03, commentRate: 0.002, followRate: 0.006, clickRate: 0.004, business: 0.8 },
+      video: { followerReach: 0.25, discovery: 120, sigma: 1.5, viralChance: 0.02, viralMult: 40, dailyShare: 0.12, likeRate: 0.032, commentRate: 0.005, followRate: 0.012, clickRate: 0.015, business: 1.3 },
+      channel: { followerReach: 0.35, discovery: 10, sigma: 0.5, viralChance: 0, viralMult: 1, dailyShare: 0.7, likeRate: 0.03, commentRate: 0.004, followRate: 0.02, clickRate: 0.04, business: 1.2 },
+    },
+    formats: {
+      useful: { views: 1, viral: 1, likes: 1, comments: 1, follow: 1.3, click: 1.2, unfollow: 0 },
+      fun: { views: 1.6, viral: 1.8, likes: 1.3, comments: 1.2, follow: 0.8, click: 0.5, unfollow: 0 },
+      behind: { views: 0.8, viral: 0.7, likes: 1.1, comments: 1.4, follow: 1.2, click: 1, unfollow: 0 },
+      promo: { views: 0.5, viral: 0.3, likes: 0.6, comments: 0.8, follow: 0.4, click: 2.5, unfollow: 0.01 },
+    },
+    energy: 10,
+    energyPerPlatform: 3,
+    videoEnergy: 10,
+    regularBonus: 0.06,
+    regularMax: 10,
+    unfollowPerDay: 0.0007,
+    quietDays: 30,
+    quietUnfollow: 3,
+    channelFromOthers: 0.05,
+    signupRate: 0.25,
+    waitlistRate: 0.4,
+    workShareOnPostDay: 0.5,
   },
   // Потолок «сарафанного радио» (docs/02-economy.md, раздел 38). До $3 000 дохода в месяц его нет.
   // Дальше: при $30 тыс. в месяц — не больше ×4,4 за год, при $170 тыс. — ×2,6, при $1,5 млн — ×1,7.

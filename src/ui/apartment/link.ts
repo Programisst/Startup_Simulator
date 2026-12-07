@@ -58,9 +58,10 @@ export interface RoomLink {
    * door — выйти из дома (встреча, заказ), window — позвонить по телефону у окна.
    * Необязательное: сцены, которые его не знают, работают как раньше.
    */
-  dayActions?: { id: 'interviews' | 'landing' | 'meetup' | 'gig'; place: 'door' | 'window'; title: string; detail: string; blocked: string | null; away: string }[];
+  /** id — дело дня (interviews, meetup, gig) или ролик (post:<формат>) */
+  dayActions?: { id: string; place: 'door' | 'window'; title: string; detail: string; blocked: string | null; away: string }[];
   /** Сделать дело дня: весь день уходит на него, и наступает следующий. Возвращает итог для облачка над героем или null, если нельзя. */
-  doDayAction?: (id: 'interviews' | 'landing' | 'meetup' | 'gig') => string | null;
+  doDayAction?: (id: string) => string | null;
   /** Чем кончился вчерашний день — для всплывающей цифры над героем. Необязательное. */
   lastDay?: { day: number; delta: number; text: string };
   /**
