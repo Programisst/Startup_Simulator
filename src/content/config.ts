@@ -300,7 +300,24 @@ export const config: GameConfig = {
     leaveMotivationHit: 15,
     leaveReputationHit: 3,
     interviewEveryDays: 10,
+    clientsFactor: 3,
     fullTimeRevenue: 2,
+  },
+  // Переписка с другом (docs/02-economy.md, раздел 41): вопросы раз в две-три недели, ответ ждёт пять дней.
+  cofounderChat: {
+    answerDays: 5,
+    askEveryDays: 12,
+    askChancePerDay: 0.15,
+    urgentRepeatDays: 14,
+    adsShare: 0.2,
+    adsRunwayDays: 180,
+    priceMinPaying: 20,
+    priceStep: 0.1,
+    hireRunwayMonths: 6,
+    restBelowMood: 45,
+    restDays: 3,
+    taskDays: { pitch: 1, clients: 7, talk: 2, rest: 3 },
+    mood: { agree: 4, refuse: -6, refuseRest: -10, ignored: -8, rested: 12, clientsTask: -4 },
   },
   // Потолок «сарафанного радио» (docs/02-economy.md, раздел 38). До $3 000 дохода в месяц его нет.
   // Дальше: при $30 тыс. в месяц — не больше ×4,4 за год, при $170 тыс. — ×2,6, при $1,5 млн — ×1,7.
