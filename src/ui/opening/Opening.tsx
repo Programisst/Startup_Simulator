@@ -9,7 +9,7 @@ import { chatSetup, choose, fallbackOptions, IDEAS_SHOWN, offerIdeas, pendingLiv
 import type { AvatarAppearance } from '../avatar/model';
 import { Messenger } from './Messenger';
 
-const SideApartment = lazy(() => import('../sideview/SideApartment').then((m) => ({ default: m.SideApartment })));
+const IsometricOffice = lazy(() => import('../isometric/IsometricOffice').then((m) => ({ default: m.IsometricOffice })));
 
 /** Друг «думает» над идеей хотя бы столько, даже если нейросеть ответила мгновенно. */
 const THINK_MS = 1600;
@@ -119,7 +119,7 @@ export function Opening({ onStart, appearance }: { onStart: (setup: NewGameSetup
   return (
     <RoomGuard>
       <Suspense fallback={null}>
-        <SideApartment appearance={appearance} opening={{ app, title: t('opening.appTitle'), finished, onSlept }} />
+        <IsometricOffice office="home" appearance={appearance} opening={{ app, title: t('opening.appTitle'), finished, onSlept }} />
       </Suspense>
     </RoomGuard>
   );

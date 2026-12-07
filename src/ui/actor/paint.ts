@@ -61,7 +61,7 @@ export class ActorPainter {
       // Shirt collar overlaps the lower neck only. Never clear a rectangular area around the head.
       c.save();c.translate(p.shoulder.x,p.shoulder.y);c.rotate(p.lean);
       c.beginPath();c.moveTo(-12,-1);c.quadraticCurveTo(3,14,16,-1);c.strokeStyle=shade(shirt,.68);c.lineWidth=5;c.stroke();c.strokeStyle=shade(shirt,1.1);c.lineWidth=2;c.stroke();
-      if(a.pattern==='collar'){path([{x:-13,y:-3},{x:0,y:7},{x:-10,y:15},{x:-20,y:0}],shade(shirt,1.06));path([{x:12,y:-3},{x:1,y:7},{x:9,y:15},{x:19,y:0}],shade(shirt,1.02));}
+      if((a.pattern as string)==='collar'){path([{x:-13,y:-3},{x:0,y:7},{x:-10,y:15},{x:-20,y:0}],shade(shirt,1.06));path([{x:12,y:-3},{x:1,y:7},{x:9,y:15},{x:19,y:0}],shade(shirt,1.02));}
       c.restore();
     }
     arm(p.arms[1]!,false);

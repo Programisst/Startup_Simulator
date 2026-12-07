@@ -11,6 +11,15 @@ let root: ReturnType<typeof createRoot> | undefined;
 let container: HTMLDivElement;
 afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; container?.remove(); vi.restoreAllMocks(); });
 
+it('у каждой настройки и каждого варианта есть русское название и место в редакторе', async () => {
+  const { AVATAR_FIELDS, AVATAR_OPTIONS } = await import('../src/ui/avatar/model');
+  const { default: i18n } = await import('i18next');
+  for (const field of AVATAR_FIELDS) {
+    expect(i18n.exists('room.creator.fields.' + field), field).toBe(true);
+    for (const value of AVATAR_OPTIONS[field]) expect(i18n.exists(`room.creator.values.${field}.${value}`), field + '.' + value).toBe(true);
+  }
+});
+
 it('редактор сохраняет сочетание внешности между разделами и передаёт его в новую игру', () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   let selected: AvatarAppearance | undefined;
