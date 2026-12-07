@@ -42,6 +42,16 @@ export function useFeedText(): (item: NewsItem) => string {
         return t(`feed.items.acquisition${(item.id ?? '').charAt(0).toUpperCase()}${(item.id ?? '').slice(1)}`, { value: num(item.value ?? 0) });
       case 'founderDay':
         return t(`feed.items.founderDay${(item.id ?? '').charAt(0).toUpperCase()}${(item.id ?? '').slice(1)}`, { value: item.id === 'gig' ? money(item.value ?? 0) : num(item.value ?? 0) });
+      case 'social': {
+        const formats = ['useful', 'fun', 'behind', 'promo'];
+        const platforms = ['shorts', 'photo', 'video', 'channel'];
+        const id = item.id ?? 'posted';
+        return t(`feed.items.social${id.charAt(0).toUpperCase()}${id.slice(1)}`, {
+          format: t(`social.formats.${formats[item.variant ?? 0]}`),
+          platform: t(`social.platforms.${platforms[item.variant ?? 0]}.name`),
+          value: num(item.value ?? 0),
+        });
+      }
       case 'cofounder':
         return t(`feed.items.cofounder${(item.id ?? '').charAt(0).toUpperCase()}${(item.id ?? '').slice(1)}`, { value: num(item.value ?? 0) });
       case 'request': {

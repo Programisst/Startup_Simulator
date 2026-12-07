@@ -10,6 +10,7 @@ import { friendChatView, roomView, type FriendMsg } from '../../core';
 import { money, num } from '../format';
 import { usePersonName } from '../names';
 import { taskFromText } from './friendWords';
+import { SocialApp } from './SocialApp';
 import { FriendAvatar } from '../opening/Avatar';
 import { useStore } from '../store';
 import type { TutorialStep } from '../tutorial';
@@ -42,6 +43,9 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   const [draft, setDraft] = useState('');
   /** Ответ друга на слова, которые не стали поручением: живёт только на экране */
   const [note, setNote] = useState<string | null>(null);
+  /** Что открыто в телефоне: переписка или свой канал */
+  const [tab, setTab] = useState<'chat' | 'social'>('chat');
+  const hasSocial = game?.social !== undefined;
   const [phone, setPhone] = useState(phoneStart);
   const [awake, setAwake] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -183,7 +187,7 @@ export function Phone({ step }: { step: TutorialStep | null }) {
   };
 
   return (
-    <div className="ph-wrap" hidden={phone.msgs.length === 0 && !chat}>
+    <div className="ph-wrap" hidden={phone.msgs.length === 0 && !chat && !hasSocial}>
       <section className={`ph${phone.open ? ' open' : ''}${buzz > 0 ? ` buzz${buzz % 2}` : ''}`} inert={!phone.open} aria-label={t('phone.title')}>
         <header className="ph-head">
           <FriendAvatar size={30} className="ph-avatar" />
@@ -198,7 +202,19 @@ export function Phone({ step }: { step: TutorialStep | null }) {
           </button>
         </header>
 
-        <div className="ph-list" ref={listRef} role="log" aria-live="polite">
+        {hasSocial && (
+          <nav className="ph-tabs">
+            <button type="button" className={tab === 'chat' ? 'active' : ''} onClick={() => setTab('chat')} data-phone-tab="chat">
+              {t('social.friendTab')}
+            </button>
+            <button type="button" className={tab === 'social' ? 'active' : ''} onClick={() => setTab('social')} data-phone-tab="social">
+              {t('social.tab')}
+            </button>
+          </nav>
+        )}
+        {hasSocial && tab === 'social' && <SocialApp />}
+
+        <div className="ph-list" ref={listRef} role="log" aria-live="polite" hidden={hasSocial && tab === 'social'}>
           <div className="ph-day">{t('phone.yesterday')}</div>
           <div className="ph-msg friend old">
             <p>{t('opening.friend.byeSleep')}</p>
@@ -240,7 +256,7 @@ export function Phone({ step }: { step: TutorialStep | null }) {
           )}
         </div>
 
-        <div className={`ph-quick${canAnswer || ask || freeTasks.length > 0 ? ' shown' : ''}`}>
+        <div className={`ph-quick${(canAnswer || ask || freeTasks.length > 0) && tab === 'chat' ? ' shown' : ''}`} hidden={hasSocial && tab === 'social'}>
           {!canAnswer && ask &&
             ask.options!.map((o) => (
               <button key={o} type="button" className={`ph-chip${o === 'no' ? ' ghost' : ''}`} data-friend-option={o} onClick={() => answerFriend(o)}>
@@ -266,7 +282,7 @@ export function Phone({ step }: { step: TutorialStep | null }) {
             </>
           )}
         </div>
-        {chat && (
+        {chat && tab === 'chat' && (
           <form
             className="ph-input"
             onSubmit={(e) => {

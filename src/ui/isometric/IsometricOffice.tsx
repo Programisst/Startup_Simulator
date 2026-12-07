@@ -372,7 +372,7 @@ export function IsometricOffice({ link, office, opening }: Props) {
   useEffect(() => () => window.clearTimeout(awayTimer.current), []);
 
   /** Выбрали дело: герой уходит, день проходит, возвращается — и над ним итог. */
-  const runDayAction = (id: 'interviews' | 'landing' | 'meetup' | 'gig', label: string) => {
+  const runDayAction = (id: string, label: string) => {
     setMenu(null);
     setAway(label);
     restingRef.current = true;
