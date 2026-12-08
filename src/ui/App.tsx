@@ -48,9 +48,10 @@ export function App() {
 
   if (!game) return <NewGame />;
 
-  const overlays = (
+  // В квартире события приходят в телефон, а не окном посреди экрана; без квартиры — прежнее окно.
+  const overlays = (withEvents: boolean) => (
     <>
-      {game.status === 'running' && game.pendingEvent !== null && <EventModal />}
+      {withEvents && game.status === 'running' && game.pendingEvent !== null && <EventModal />}
       {game.status !== 'running' && <EndScreen />}
     </>
   );
@@ -65,7 +66,7 @@ export function App() {
         <Phone step={tutorial} />
         <GoalToast />
         <FeedToasts />
-        {overlays}
+        {overlays(false)}
       </div>
     );
   }
@@ -100,7 +101,7 @@ export function App() {
         {shown === 'settings' && <SettingsApp />}
         {shown === 'bank' && <Bank />}
       </main>
-      {overlays}
+      {overlays(true)}
     </div>
   );
 }
