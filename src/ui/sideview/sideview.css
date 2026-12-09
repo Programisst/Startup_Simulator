@@ -1,0 +1,49 @@
+.side-page { background: #6a5948; }
+.side-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: manipulation; }
+.side-target { position: absolute; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; border-radius: 0; cursor: pointer; min-width: 44px; min-height: 44px; }
+.side-target:hover:not(:disabled), .side-target:focus-visible { background: transparent; border: 0; outline: 0; box-shadow: none; }
+.side-target:focus-visible::after { content: attr(aria-label); position: absolute; left: 50%; top: 100%; transform: translateX(-50%); padding: 6px 9px; white-space: nowrap; color: #fff3da; background: #29262be8; font: 12px/1.4 var(--font-game); }
+.side-target:disabled { pointer-events: none; }
+.side-hud { position: absolute; left: 18px; top: 16px; display: flex; gap: 10px; pointer-events: none; }
+.side-time { position: absolute; right: 18px; top: 16px; display: flex; align-items: start; justify-content: end; gap: 10px; }
+.side-hud .lm-card { background: #26242be8; }
+.side-time .lm-card { background: #26242bf0; }
+.side-time .lm-save { display: flex; align-items: center; min-height: 44px; }
+.side-actions { position: absolute; bottom: 42px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; max-width: calc(100% - 32px); padding: 6px; background: #26242be8; box-shadow: 0 3px 0 #16161f; }
+.side-actions button { display: flex; gap: 9px; align-items: center; justify-content: center; min-height: 44px; padding: 9px 16px; border: 1px solid #746754; background: #3a3738; color: #f6e8d0; box-shadow: none; border-radius: 0; white-space: nowrap; font: 500 13px/1.3 var(--font-game); }
+.side-actions button:hover:not(:disabled), .side-actions button:focus-visible { background: #584a39; color: #ffe0a2; outline: 2px solid #f6c34a; outline-offset: -2px; }
+.side-actions svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; flex-shrink: 0; }
+.side-hint { position: absolute; bottom: 12px; left: 16px; right: 16px; margin: 0; text-align: center; color: #fff3da; text-shadow: 0 1px 3px #201c19; font: 12px/1.4 var(--font-game); pointer-events: none; }
+.side-arrow { transform: translate(-50%, -100%); }
+.side-thought { position: absolute; max-width: min(270px, 72vw); padding: 10px 13px; transform: translate(-50%, -100%); pointer-events: none; font: 13px/1.5 var(--font-game); color: #352e2b; background: #fff7e6; box-shadow: 0 0 0 2px #4e4032, 0 4px 0 #4e4032; z-index: 4; }
+.side-thought:empty { display: none; }
+.side-loading { position: absolute; inset: 45% 0 auto; color: #fff0d6; text-align: center; }
+.side-rest { position: absolute; inset: 0; z-index: 25; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; background: #1c202b; color: #f5e8d1; font: 500 26px/1.4 var(--font-game); animation: side-night .5s ease both; }
+.side-rest small { color: #bab1a6; font-size: 13px; }
+[data-coach=goToComputer] .side-actions [data-room-action=computer],
+[data-coach=backToComputer] .side-actions [data-room-action=computer] { border-color: #f6c34a; color: #ffe0a2; }
+@keyframes side-night { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 1100px) {
+  .side-time { top: 88px; }
+}
+@media (max-width: 600px) {
+  .side-hud { top: 10px; left: 10px; right: 10px; gap: 6px; }
+  .side-hud > .lm-card:first-child { flex: 1; }
+  .side-hud .lm-card { padding: 9px 10px; }
+  .side-hud .lm-date { font-size: 13px; }
+  .side-hud .lm-cash { font-size: 20px; }
+  .side-hud .lm-sub { font-size: 10px; }
+  .side-time { top: 80px; left: 10px; right: 10px; display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  .side-time .lm-day { grid-column: 1 / -1; width: auto; min-width: 0; }
+  .side-time .lm-speed { justify-self: start; }
+  .side-time .lm-speed button { width: 34px; min-height: 40px; }
+  .side-time .lm-save { padding-inline: 10px; }
+  .side-actions { top: 194px; bottom: auto; left: 10px; right: 10px; transform: none; max-width: none; padding: 4px; gap: 4px; }
+  .side-actions button { flex: 1; min-width: 0; white-space: normal; font-size: 11px; gap: 5px; padding: 6px; }
+  .side-actions svg { width: 17px; height: 17px; }
+  .side-hint { bottom: 12px; left: 80px; text-align: right; font-size: 10px; }
+  .layout.room-mode:has(.side-page):not(.at-computer) .ph { height: min(330px, 40dvh); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-rest { animation: none; }
+}

@@ -1,4 +1,5 @@
 import homeArt from './founder-home-art.json';
+import { cityArt } from '../city/layout';
 import coworkingArt from './coworking-art.json';
 import largeOfficeArt from './large-office-art.json';
 import smallOfficeArt from './small-office-art.json';
@@ -28,7 +29,7 @@ interface OfficeLayout {
 
 export const officeLayouts: Record<IsometricOfficeId, OfficeLayout> = {
   home: {
-    art: homeArt,
+    art: cityArt,
     loadAtlas: () => import('./founder-home-art.png?inline'),
     spawn: homeArt.spawn,
     coffee: homeArt.coffee,

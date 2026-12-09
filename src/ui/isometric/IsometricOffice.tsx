@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DEFAULT_APPEARANCE, type AvatarAppearance } from '../avatar/model';
+import { CityClock, cityLight } from '../city/light';
+import { DAY_MS } from '../store';
+import { createCity, TO_COUNTER, TO_DESK, type City } from '../city/scene';
 import type { OpeningLink } from '../apartment/Apartment';
-import { daylightAt, realMinutes } from '../apartment/engine/daylight';
+import { realMinutes } from '../apartment/engine/daylight';
 import { advanceClock, LINKED_CLOCK_RATE, frameSeconds, worksAtDesk, type RoomLink } from '../apartment/link';
 import { Laptop } from '../apartment/laptop/Laptop';
 import { money } from '../format';
@@ -13,17 +17,18 @@ import '../apartment/apartment.css';
 import './office.css';
 
 const INITIAL_ZOOM = { scale: 1, x: 0, y: 0 };
-const HOME_MAX_WIDTH = 1060;
+/** Дома герой ходит спокойнее, чем по большому офису. */
+const HOME_PACE = .8;
+const SLEEP_MS = 7200;
 const DIRECTIONS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
 };
-type Props = { office: IsometricOfficeId; link: RoomLink; opening?: never } | { office: 'home'; opening: OpeningLink; link?: never };
+type Props = { appearance?: AvatarAppearance } & ({ office: IsometricOfficeId; link: RoomLink; opening?: never } | { office: 'home'; opening: OpeningLink; link?: never });
 
-export function IsometricOffice({ link, office, opening }: Props) {
+export function IsometricOffice({ link, office, opening, appearance = DEFAULT_APPEARANCE }: Props) {
   const layout = officeLayouts[office];
   const { art, coffee, rest, home } = layout;
-  const maxWidth = home ? HOME_MAX_WIDTH : Infinity;
   const founderSeat = art.desks.length - 1;
   const [nav] = useState(() => new OfficeNavigation(art));
   const [founder] = useState(() => new OfficeMotion(nav, founderSeat, opening ? undefined : layout.spawn));
@@ -32,6 +37,13 @@ export function IsometricOffice({ link, office, opening }: Props) {
   linkRef.current = link;
   const openingRef = useRef(opening);
   openingRef.current = opening;
+  const appearanceRef = useRef(appearance);
+  appearanceRef.current = appearance;
+  const city = useRef<City | null>(null);
+  const lampRef = useRef(false);
+  const awayRef = useRef(false);
+  const room = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef(INITIAL_ZOOM);
   const keys = useRef(new Set<string>());
   const canvas = useRef<HTMLCanvasElement>(null), details = useRef<HTMLCanvasElement>(null);
   const autoWalking = useRef(false);
@@ -44,11 +56,15 @@ export function IsometricOffice({ link, office, opening }: Props) {
   const [error, setError] = useState<Error | null>(null);
   const [bubble, setBubble] = useState('');
   const [minutes, setMinutes] = useState(() => opening ? 21 * 60 + 30 : home ? 8 * 60 : realMinutes(new Date()));
-  const [lamp, setLamp] = useState(false);
-  const sleepProgress = useRef(0);
+  const [lamp, setLamp] = useState(Boolean(opening));
+  lampRef.current = lamp;
   const clock = useRef(minutes);
   const dayKey = useRef('');
+  const cityClock = useRef<CityClock | null>(null);
+  cityClock.current ??= new CityClock(minutes, DAY_MS / 1000);
+  const restSince = useRef(0), wasDark = useRef<boolean | null>(null);
   const [zoom, setZoom] = useState(INITIAL_ZOOM);
+  zoomRef.current = zoom;
   const viewport = useRef<HTMLDivElement>(null);
   const restingRef = useRef(false);
   const [resting, setResting] = useState(false);
@@ -94,7 +110,7 @@ export function IsometricOffice({ link, office, opening }: Props) {
   }, [art, founderSeat]);
 
   const go = useCallback((target: Point, destination: Destination) => {
-    if (linkRef.current?.locked || openingRef.current || openRef.current || restingRef.current) return;
+    if (linkRef.current?.locked || openingRef.current || openRef.current || restingRef.current || city.current?.body.rising) return;
     setMenu(null);
     keys.current.clear();
     autoWalking.current = false;
@@ -136,7 +152,7 @@ export function IsometricOffice({ link, office, opening }: Props) {
       if (openingRef.current || openRef.current || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       const view = element.getBoundingClientRect();
-      const width = Math.min(view.width, view.height * art.width / art.height, maxWidth);
+      const width = (home ? Math.max : Math.min)(view.width, view.height * art.width / art.height);
       const height = width * art.height / art.width;
       const pointerX = event.clientX - view.left - view.width / 2;
       const pointerY = event.clientY - view.top - view.height / 2;
@@ -155,7 +171,7 @@ export function IsometricOffice({ link, office, opening }: Props) {
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
-  }, [art, maxWidth]);
+  }, [art, home]);
 
   useEffect(() => {
     const pixels = canvas.current, screen = details.current;
@@ -168,9 +184,13 @@ export function IsometricOffice({ link, office, opening }: Props) {
     let last = performance.now(), time = 0, idle = 0;
     let paintAt = 0;
     let previousLink: RoomLink | undefined;
+    const pan = { x: 0, y: 0 };
     let painted = false, wasSteering = false;
-    layout.loadAtlas().then(({ default: atlas }) => disposed ? null : createRoom(pixels, screen, art, atlas, Boolean(home))).then(raster => {
-      if (disposed || !raster) return;
+    const office = home ? null : layout.loadAtlas().then(({ default: atlas }) => disposed ? null : createRoom(pixels, screen, art, atlas));
+    Promise.all([office, home ? createCity(pixels) : null]).then(([raster, scene]) => {
+      if (disposed || (!raster && !scene)) return;
+      city.current = scene;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       if (openingRef.current) openingTimer = window.setTimeout(open, 1200);
       const tick = (now: number) => {
         if (disposed) return;
@@ -180,17 +200,26 @@ export function IsometricOffice({ link, office, opening }: Props) {
         last = now;
         const current = linkRef.current;
         const runs = current?.timeRuns && !current.locked;
-        if (painted && !runs && !founder.moving && !restingRef.current && !keys.current.size && !wasSteering && previousLink === current) {
+        if (!scene && painted && !runs && !founder.moving && !restingRef.current && !keys.current.size && !wasSteering && previousLink === current) {
           raf = requestAnimationFrame(tick);
           return;
         }
         previousLink = current;
         if (current) {
           const day = [current.date.year, current.date.month, current.date.day].join('.');
-          if (dayKey.current && dayKey.current !== day) clock.current = 8 * 60;
+          if (dayKey.current && dayKey.current !== day) { clock.current = 8 * 60; cityClock.current?.newDay(); }
           dayKey.current = day;
         }
-        clock.current = advanceClock(clock.current, dt, { rate: LINKED_CLOCK_RATE, paused: !runs, sleeping: restingRef.current });
+        const sky = cityClock.current!;
+        if (home) {
+          // В квартире сутки настоящие: утро, день, закат и ночь занимают ровно игровой день.
+          if (restingRef.current && !awayRef.current) { restSince.current += dt; if (restSince.current > 2.5) sky.sleep(dt, SLEEP_MS / 1000 - .8 - restSince.current); }
+          else { restSince.current = 0; if (runs) sky.step(dt); }
+          clock.current = sky.minutes;
+          const night = cityLight(sky.minutes).dark > .45;
+          if (wasDark.current !== null && wasDark.current !== night && !openingRef.current) setLamp(night);
+          wasDark.current = night;
+        } else clock.current = advanceClock(clock.current, dt, { rate: LINKED_CLOCK_RATE, paused: !runs, sleeping: restingRef.current });
         const minute = Math.floor(clock.current) % 1440;
         setMinutes(previous => previous === minute ? previous : minute);
         if (runs) time += dt;
@@ -235,14 +264,14 @@ export function IsometricOffice({ link, office, opening }: Props) {
           poses.set(seat, { worker, pose: state.motion.pose });
         }
         const moving = founder.moving;
-        if (!openRef.current && !current?.locked && !restingRef.current) {
+        if (!openRef.current && !current?.locked && !restingRef.current && !scene?.body.rising) {
           let horizontal = 0, vertical = 0;
           for (const key of keys.current) {
             const direction = DIRECTIONS[key]!;
             horizontal += direction[0];
             vertical += direction[1];
           }
-          const pace = current?.pace ?? 1;
+          const pace = (current?.pace ?? 1) * (scene ? HOME_PACE : 1);
           const wantsDesk = runs && worksAtDesk(current.activity);
           if (home && autoSeated.current && !wantsDesk) {
             autoSeated.current = false;
@@ -264,7 +293,17 @@ export function IsometricOffice({ link, office, opening }: Props) {
             autoWalking.current = false;
           }
           if (arrived === 'computer' && openRequested.current) { openRequested.current = false; open(); }
-          if (arrived === 'coffee') say(t(current?.coffee() ? 'room.bubble.coffeeBoost' : 'room.bubble.coffeeTooSoon'));
+          if (arrived === 'coffee') {
+            const poured = current?.coffee() ?? false;
+            if (poured) scene?.body.drink(); else scene?.body.lookAt(TO_COUNTER);
+            if (poured && scene) {
+              clearTimeout(bubbleTimer.current);
+              bubbleTimer.current = window.setTimeout(() => say(t('room.bubble.coffeeBoost')), 2800);
+            } else say(t(poured ? 'room.bubble.coffeeBoost' : 'room.bubble.coffeeTooSoon'));
+          }
+          if (arrived === 'door' || arrived === 'window') scene?.body.lookAt(TO_DESK);
+          if (arrived === 'lamp') scene?.body.lookAt(Math.PI);
+          if (arrived === 'boxes') scene?.body.lookAt(0);
           if (arrived === 'boxes') say(t('room.bubble.boxes'));
           // У двери и у окна — дела дня: показываем, что здесь можно сделать сегодня.
           if (arrived === 'door' || (arrived === 'window' && current?.dayActions?.some((a) => a.place === 'window'))) {
@@ -277,7 +316,6 @@ export function IsometricOffice({ link, office, opening }: Props) {
             say(thoughts[Math.floor(Math.random() * thoughts.length)] ?? '');
           }
           if (arrived === 'rest') {
-            sleepProgress.current = 0;
             restingRef.current = true;
             setBubble('');
             setResting(true);
@@ -287,7 +325,7 @@ export function IsometricOffice({ link, office, opening }: Props) {
               restingRef.current = false;
               setResting(false);
               say(t('room.bubble.wakeRested'));
-            }, home ? 1900 : 900);
+            }, home ? SLEEP_MS : 900);
           }
           if (!moving && !wasSteering && founder.pose.kind !== 'sit' && wantsDesk) idle += dt;
           else idle = 0;
@@ -295,24 +333,28 @@ export function IsometricOffice({ link, office, opening }: Props) {
         }
         hero.person = { ...founderPerson, busy: current ? worksAtDesk(current.activity) : false };
         if (runs && founder.pose.kind === 'sit' && hero.person.busy) hero.monitor.advance(dt);
-        const pillow = restingRef.current ? home?.pillow : undefined;
-        if (pillow) {
-          sleepProgress.current += dt;
-          const at = founder.pose.at;
-          const t = Math.min(1, sleepProgress.current / .6);
-          const lying = t >= 1;
-          const pose = {
-            ...founder.pose,
-            at: { x: at.x + (pillow.x - at.x) * t, y: at.y + (pillow.y - at.y) * t },
-            sink: Math.round(20 * t),
-          };
-          raster.draw(poses, time, lying ? undefined : { worker: hero, pose }, lying ? { worker: hero, pillow } : undefined);
-        } else {
-          raster.draw(poses, time, { worker: hero, pose: founder.pose });
-        }
+        if (scene) {
+          scene.draw({
+            dt, pose: founder.pose, appearance: appearanceRef.current, minutes: clock.current, lamp: lampRef.current,
+            typing: founder.pose.kind === 'sit' && (hero.person.busy && Boolean(runs) || openRef.current || Boolean(openingRef.current)),
+            sleeping: restingRef.current && !awayRef.current, away: awayRef.current, still: reduced,
+          });
+          // Комната закрывает весь экран; что не поместилось, камера показывает вслед за героем.
+          const view = viewport.current, box = room.current;
+          if (view && box) {
+            const { scale, x, y } = zoomRef.current;
+            const spareX = Math.max(0, box.offsetWidth - view.clientWidth) / 2, spareY = Math.max(0, box.offsetHeight - view.clientHeight) / 2;
+            const aim = (at: number, size: number, spare: number) => Math.max(-spare, Math.min(spare, (.5 - at) * size));
+            const toX = aim(scene.feet.x / pixels.width, box.offsetWidth, spareX), toY = aim((scene.feet.y - 60) / pixels.height, box.offsetHeight, spareY);
+            const follow = painted ? 1 - Math.exp(-dt * 3) : 1;
+            pan.x = Math.max(-spareX, Math.min(spareX, pan.x + (toX - pan.x) * follow));
+            pan.y = Math.max(-spareY, Math.min(spareY, pan.y + (toY - pan.y) * follow));
+            box.style.transform = `translate(${x + pan.x}px, ${y + pan.y}px) scale(${scale})`;
+          }
+        } else raster!.draw(poses, time, { worker: hero, pose: founder.pose });
         if (!painted) { painted = true; setReady(true); }
         if (status.current) {
-          const p = projectPoint(art, founder.pose.at, founder.pose.kind === 'sit' ? 40 : 45);
+          const p = scene ? { x: scene.head.x / pixels.width * art.width, y: scene.head.y / pixels.height * art.height } : projectPoint(art, founder.pose.at, founder.pose.kind === 'sit' ? 40 : 45);
           status.current.style.left = p.x / art.width * 100 + '%';
           status.current.style.top = p.y / art.height * 100 + '%';
         }
@@ -375,10 +417,12 @@ export function IsometricOffice({ link, office, opening }: Props) {
   const runDayAction = (id: string, label: string) => {
     setMenu(null);
     setAway(label);
+    awayRef.current = true;
     restingRef.current = true;
     awayTimer.current = window.setTimeout(() => {
       const result = linkRef.current?.doDayAction?.(id) ?? null;
       restingRef.current = false;
+      awayRef.current = false;
       setAway(null);
       if (result) say(result);
     }, 1600);
@@ -394,7 +438,6 @@ export function IsometricOffice({ link, office, opening }: Props) {
       disabled={link?.locked}
       onClick={() => { if (person) say(person.quote); }} />;
   });
-  const dark = home ? daylightAt(minutes).dark : 0;
   const labels: Record<Exclude<Destination, 'floor'>, string> = {
     computer: t('coworking.computer'),
     coffee: t('coworking.coffee'),
@@ -408,17 +451,15 @@ export function IsometricOffice({ link, office, opening }: Props) {
   const menuItems = menu ? (link?.dayActions ?? []).filter((a) => a.place === menu) : [];
 
   return <div className={`lm-page ready iso-page${link ? ' embedded' : ''}`} data-scene={office} data-ready={ready} data-opening={!!opening}>
-    <div className="iso-view" ref={viewport} style={home ? {
-      filter: `brightness(${1 - dark * .44 + (lamp ? .055 + dark * .11 : 0)}) saturate(${1 - dark * .18})`,
-    } : undefined}>
-      <div className="iso-room" style={{
+    <div className="iso-view" ref={viewport}>
+      <div className="iso-room" ref={room} style={{
         '--iso-aspect': art.width / art.height,
-        '--iso-max-width': home ? HOME_MAX_WIDTH + 'px' : '100cqw',
+        '--iso-max-width': '100cqw',
         '--iso-target-width': 30 / art.width * 100 + '%',
         '--iso-target-height': 24 / art.height * 100 + '%',
-        transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
+        transform: home ? undefined : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
       } as CSSProperties}>
-        <canvas ref={canvas} width={art.width} height={art.height} className="iso-pixels"
+        <canvas ref={canvas} {...(home ? {} : { width: art.width, height: art.height })} className="iso-pixels"
           onPointerDown={e => {
             if (e.button !== 0) return;
             const r = e.currentTarget.getBoundingClientRect();

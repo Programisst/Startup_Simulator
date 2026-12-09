@@ -141,3 +141,53 @@
 .company-app .fin-term { min-width: 0; }
 .company-app .mk-odds { margin: 0 0 4px; }
 .company-app .hh-chance { grid-template-columns: 1fr auto; }
+
+/* Запросы — журнал работы: источник, условия и решение в одной читаемой строке. */
+.company-app [data-roadmap] > .two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.company-app [data-request].panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, .7fr); gap: 8px 24px; padding: 18px 0; margin: 0; border: 0; border-image: none; box-shadow: none; background: transparent; border-top: 2px solid var(--panel-2); }
+.company-app [data-request] > h4 { grid-column: 1; margin: 0; font: 500 17px/1.35 var(--font-game); }
+.company-app [data-request] > .muted:first-child { grid-column: 1 / -1; color: var(--accent); font: 500 12px/1.4 var(--font-game); }
+.company-app [data-request] > p { grid-column: 1; margin: 0; }
+.company-app [data-request] > .choices { grid-column: 2; grid-row: 2 / span 4; flex-direction: column; align-self: start; }
+.company-app [data-request] .choices button { width: 100%; min-height: 40px; }
+.company-app [data-request-chance] { display: inline-block; padding: 5px 8px; background: #f5ecd9; color: var(--text); font-weight: 500; }
+.company-app [data-roadmap-work] { padding: 10px 12px; background: #edf1e8; border-left: 3px solid var(--green); }
+.company-app [data-roadmap-last] { padding-top: 12px; border-top: 2px solid var(--panel-2); }
+
+/* Город — условия рынка труда над списком кандидатов. */
+.company-app .team-market { display: grid; gap: 5px; padding: 12px 14px; margin-block: 12px 18px; border-left: 3px solid var(--wood); background: var(--panel-2); font-size: 13px; line-height: 1.5; }
+.company-app .team-market strong { font: 500 13px/1.45 var(--font-game); }
+.company-app .team-market span { color: var(--muted); }
+.company-app .team-market.tight { border-left-color: var(--red); background: #fff0e8; }
+.company-app .team-market.tight span { color: #9c3e2e; }
+
+/* Угроза — предупреждение, затем способы ответа с расходами и последствиями. */
+.company-app [data-threat]:not([data-threat=calm]) { border-top: 4px solid #ae583d; border-image: none; }
+.company-app [data-threat-pressure] { padding: 12px 14px; background: #fae9df; color: #873e2e; line-height: 1.6; }
+.company-app [data-threat] > .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 14px; }
+.company-app [data-threat-response].panel { display: flex; flex-direction: column; align-items: start; gap: 9px; margin: 0; padding: 16px; border: 0; border-image: none; background: var(--panel-2); box-shadow: inset 0 3px 0 var(--wood); }
+.company-app [data-threat-response] h4 { margin: 0; font: 500 16px/1.35 var(--font-game); }
+.company-app [data-threat-response] p { margin: 0; line-height: 1.5; }
+.company-app [data-threat-respond] { margin-top: auto; min-height: 40px; width: 100%; }
+.company-app [data-threat-answer], .company-app [data-ops-last] { padding: 12px 14px; background: #edf1e8; border-left: 3px solid var(--green); }
+
+/* Срочное сокращение — отдельное решение с заметной ценой и риском. */
+.company-app [data-ops-cut] { margin-top: 20px; padding-top: 16px; border-top: 2px solid #d5afa0; }
+.company-app [data-ops-cut] > h4 { margin: 0; color: #963f2e; font: 500 17px/1.4 var(--font-game); }
+.company-app [data-ops-cut] > p { color: #873e2e; font-size: 13px; line-height: 1.5; }
+.company-app [data-ops-cut-option].panel { margin-top: 12px; padding: 14px 16px; border: 0; border-image: none; background: #faf0e6; box-shadow: inset 3px 0 0 #b6674e; }
+.company-app [data-ops-cut-option] h4 { margin: 0 0 8px; font: 500 15px/1.4 var(--font-game); }
+.company-app [data-ops-cut-button] { min-height: 40px; margin-top: 4px; }
+.company-app [data-ops-cut-button=full]:not(:disabled) { color: #873e2e; border-color: #b6674e; }
+
+/* Потолок роста — краткая сводка текущего ограничения. */
+.company-app [data-growth] { border-left: 4px solid var(--wood); border-image: none; }
+.company-app [data-growth=capped] { border-left-color: #ba8a28; background: #fff7e6; }
+.company-app [data-growth] > p:first-of-type { font: 500 15px/1.5 var(--font-game); }
+.company-app [data-growth] p { max-width: 76ch; }
+
+@container (max-width: 520px) {
+  .company-app [data-request].panel { grid-template-columns: minmax(0, 1fr); gap: 9px; padding-block: 16px; }
+  .company-app [data-request] > .choices { grid-column: 1; grid-row: auto; }
+  .company-app [data-request] > h4 { font-size: 16px; }
+}

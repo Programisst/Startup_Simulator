@@ -125,3 +125,27 @@
   }
 }
 
+
+/* Квартира «Живой город»: картинка на весь экран, без пустых полей */
+.iso-page[data-scene=home] .iso-view { inset: 0; }
+.iso-page[data-scene=home] .iso-room { flex: none; width: max(100cqw, calc(100cqh * var(--iso-aspect))); }
+.iso-page[data-scene=home] .iso-pixels { image-rendering: auto; cursor: default; }
+.iso-page[data-scene=home] .iso-details { display: none; }
+.iso-page[data-scene=home] .iso-target { width: 6.2%; height: 9%; border: 0; border-radius: 50%; }
+.iso-page[data-scene=home] .iso-target[data-spot=rest] { width: 15%; height: 15%; }
+.iso-page[data-scene=home] .iso-target[data-spot=door] { width: 8%; height: 19%; }
+.iso-page[data-scene=home] .iso-target:hover, .iso-page[data-scene=home] .iso-target:focus-visible {
+  background: radial-gradient(closest-side, #ffe7a64d, #ffe7a600);
+}
+.iso-page[data-scene=home] .iso-target:focus-visible { outline: 3px solid #f6c34a; }
+.iso-page[data-scene=home] .iso-thought { margin-top: -8px; width: max-content; font: 500 14px/1.35 Rubik, system-ui, sans-serif; }
+.iso-page[data-scene=home] .iso-hint {
+  width: max-content; max-width: calc(100% - 32px); left: 50%; transform: translateX(-50%);
+  padding: 6px 12px; background: #26252fd9; color: #efe4cb; font-family: Rubik, system-ui, sans-serif;
+}
+.iso-page[data-scene=home] .iso-sleep:not([data-away]) { animation: iso-sleep-in .8s 5.6s ease both; }
+
+/* Меню дел у двери и окна: сбоку от героя, в общем стиле */
+.iso-page[data-scene=home] .iso-menu { border: 3px solid; border-image: var(--px-frame) 1 / 3px / 0 stretch; border-radius: 0; background: #f4f1ec; box-shadow: 0 6px 0 #26252f66; font-family: Rubik, system-ui, sans-serif; }
+.iso-page[data-scene=home] .iso-menu button:not(.iso-menu-close):not(:disabled):hover { background: #f6c34a; color: #322c31; }
+@media (min-width: 741px) { .iso-page[data-scene=home] .iso-menu { transform: translate(64px, -30px); } }
