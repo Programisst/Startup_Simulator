@@ -56,6 +56,23 @@ export function churnPayingMonthly(churn: number, price: number, priceRef: numbe
   return churn * 0.6 * Math.max(1, price / priceRef);
 }
 
+/**
+ * Какая доля людей готова платить такую цену: до цены рынка — все, выше — всё меньше (та же кривая, что у перехода в платные).
+ * В два раза дороже рынка платит примерно треть, в три — каждый седьмой, в десять — почти никто.
+ */
+export function willingToPay(price: number, priceRef: number): number {
+  return Math.min(1, Math.exp(1 - price / priceRef));
+}
+
+/**
+ * Подняли цену подписки — те, кто уже платит, решают сразу: кому новая цена не по карману, отменяют подписку.
+ * Возвращает долю подписчиков, которые остаются. Цену снизили или подняли в пределах рынка — остаются все.
+ */
+export function keepOnPriceRaise(oldPrice: number, newPrice: number, priceRef: number): number {
+  if (newPrice <= oldPrice) return 1;
+  return clamp(willingToPay(newPrice, priceRef) / willingToPay(oldPrice, priceRef), 0, 1);
+}
+
 /** Доля бесплатных пользователей, которые за месяц начинают платить. */
 export function conversionMonthly(market: Market, quality: number, price: number): number {
   const raw = market.convBase * (quality / 100) * Math.exp(1 - price / market.priceRef);
