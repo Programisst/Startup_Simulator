@@ -196,16 +196,20 @@ export const active: Strategy = (s, content) => {
   const seats = teamView(s, content);
   if (office.next && seats.size >= seats.maxSize && s.cash > office.next.moveCost + office.next.rentPerMonth * 18) cmds.push({ type: 'moveOffice' });
 
-  // Акция: первая доступная, если она по карману и провал не слишком вероятен.
-  const campaign = campaignsView(s, cfg).list.find((c) => c.blocked === null && c.cost <= s.cash * 0.2 && c.odds.fail <= 40);
+  // Акция: первая доступная, если она стоит не больше двадцатой части денег и провал не слишком вероятен.
+  // Ставить пятую часть денег на акцию, которая проваливается в 40% случаев, на сложной разоряет (замер 9 декабря 2026).
+  const campaign = campaignsView(s, cfg).list.find((c) => c.blocked === null && c.cost <= s.cash * 0.05 && c.odds.fail <= 40);
   if (campaign) cmds.push({ type: 'runCampaign', campaignId: campaign.id });
 
-  // Обновление: крупное, срок впритык — и сам печатает код, пока оно в работе.
+  // Обновление: самое смелое из тех, что успевает при нынешнем темпе (его показывает окно обновления), — и сам печатает код.
   const release = releaseView(s, content);
   if (release.active) {
     if (s.tasks.length > 0 && !s.resting) cmds.push({ type: 'typeCode', chars: cfg.founder.typeCharsPerDay * cfg.founder.typeBonusCap });
   } else if (release.blocked === null && s.tasks.length > 0 && (s.energy ?? 100) > 60) {
-    cmds.push({ type: 'announceRelease', size: 'large', deadline: 'exact' });
+    const fits = release.options
+      .filter((o) => o.daysAtCurrentPace !== null && o.daysAtCurrentPace <= o.days * 0.9)
+      .sort((a, b) => b.boostPct - a.boostPct)[0];
+    if (fits) cmds.push({ type: 'announceRelease', size: fits.size, deadline: fits.deadline });
   }
 
   // Звезда: щедрое предложение, если зарплаты после него останутся меньше 40% дохода.

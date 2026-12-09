@@ -1,6 +1,6 @@
 // Обещанное обновление: размер и срок объявляет игрок, успел — всплеск интереса, сорвал — удар по репутации.
 import { describe, expect, it } from 'vitest';
-import { applyCommand, basePace, releaseView, tick, type GameContent, type GameState, type ReleaseDeadlineDef, type ReleaseSizeDef } from '../src/core';
+import { applyCommand, basePace, founderWorkPerDay, releaseView, tick, type GameContent, type GameState, type ReleaseDeadlineDef, type ReleaseSizeDef } from '../src/core';
 import { content } from '../src/content';
 import { deepFreeze, launchedGame, newGame, run } from './helpers';
 
@@ -90,7 +90,7 @@ describe('ход работы', () => {
   it('набор кода самим игроком тоже идёт в зачёт', () => {
     const s = announce(live(), 'medium', 'bold');
     const typed = run(s, { type: 'typeCode', chars: content.config.founder.typeCharsPerDay });
-    expect(typed.release!.active!.done).toBeCloseTo(basePace(s, content), 6);
+    expect(typed.release!.active!.done).toBeCloseTo(founderWorkPerDay(s, content.config) * content.config.founder.typeWorkShare, 6);
   });
 });
 
@@ -131,10 +131,9 @@ describe('исход', () => {
     expect(failed.reputation).toBeLessThan(days(live(), n).reputation - 5);
   });
 
-  it('«смело» успевает тот, кто каждый день печатает код сам', () => {
-    const s = announce(live(), 'large', 'bold');
-    const typing = (x: GameState) => (x.release?.active ? run(x, { type: 'typeCode', chars: content.config.founder.typeCharsPerDay }) : x);
-    const done = days(s, option(live(), 'large', 'bold').days, typing);
+  it('«смело» успевает тот, кто устраивает аврал, — как в жизни, ценой сил и настроения команды', () => {
+    const s = run(announce(live(), 'large', 'bold'), { type: 'setRush', rush: true });
+    const done = days(s, option(live(), 'large', 'bold').days);
     expect(done.release!.last).toMatchObject({ outcome: 'onTime' });
     expect(done.modifiers.find((m) => m.target === 'acquisition')!.factor).toBeGreaterThan(2.5);
   });

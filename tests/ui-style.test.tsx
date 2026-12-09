@@ -59,7 +59,7 @@ describe('кнопки времени в квартире', () => {
   it('пауза и скорости — пиксельные значки с подписью для экранного чтения', () => {
     act(() => r.render(<RoomControls />));
     const buttons = [...box.querySelectorAll('.lm-speed button')];
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Пауза', '×1', '×2', '×5']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Пауза', '×1', '×6', '×36']);
     for (const b of buttons) {
       expect(b.querySelector('svg.px-icon path')).not.toBeNull();
       expect(b.textContent).toBe('');

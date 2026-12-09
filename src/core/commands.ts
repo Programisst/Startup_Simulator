@@ -17,7 +17,7 @@ import { featuresOf } from './features';
 import { coffeeReady, energyOf, focusOf, founderWorkPerDay, taskForTyping, typedTodayOf } from './founder';
 import { nextOffice } from './office';
 import { loanLimit, loanTerms } from './bank';
-import { fire, hire, setSalary, talk, teamOf, teamWorkPerDay, type TeamChange } from './team';
+import { fire, hire, setSalary, talk, type TeamChange } from './team';
 import type { Command, CommandError, CommandResult, GameContent, GameState } from './types';
 
 function fail(error: CommandError): CommandResult {
@@ -65,7 +65,7 @@ export function applyCommand(state: GameState, cmd: Command, content: GameConten
       const cfg = content.config;
       const f = cfg.founder;
       const next: GameState = { ...state, focus: Math.min(1, focusOf(state) + cmd.chars / f.focusChars) };
-      // Набор кода сразу двигает текущую задачу: игрок ведёт команду своим примером.
+      // Набор кода сразу двигает текущую задачу.
       // За игровой день так можно добавить не больше typeBonusCap дневных норм — иначе работу можно было бы «напечатать» на паузе.
       // Задач нет — основатель сам берётся за следующую: основа, потом функции по списку, потом улучшение продукта.
       // Набор не должен уходить в пустоту.
@@ -74,7 +74,8 @@ export function applyCommand(state: GameState, cmd: Command, content: GameConten
       const task = tasks[0];
       const share = Math.min(f.typeBonusCap - typedTodayOf(state), cmd.chars / f.typeCharsPerDay);
       if (!task || share <= 0 || state.resting || state.status !== 'running') return { ok: true, state: next };
-      const work = share * (founderWorkPerDay(state, cfg) + teamWorkPerDay(teamOf(state, content), cfg.team)) * (state.rush ? cfg.rushSpeed : 1);
+      // Как в жизни: основатель, который пишет код сам, работает свой день чуть плотнее. Команда от этого быстрее не становится.
+      const work = share * f.typeWorkShare * founderWorkPerDay(state, cfg) * (state.rush ? cfg.rushSpeed : 1);
       let progress = task.progress + work;
       if (task.kind === 'feature') {
         // Функцию завершает шаг дня (там появляются ошибки и долг), поэтому набор доводит её почти до конца, но не закрывает.

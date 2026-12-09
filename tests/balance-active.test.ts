@@ -69,8 +69,9 @@ describe('активный игрок', () => {
     for (const results of [sandbox(carefulHirer, 4 * 360), sandbox(active, 4 * 360)]) {
       const margin = median(results.map((r) => r.months[r.months.length - 1]!.profit / r.months[r.months.length - 1]!.revenue));
       const reserve = median(results.map((r) => r.cash / r.months[r.months.length - 1]!.expenses));
-      // В жизни частные софтверные компании тратят 91–101% дохода; в игре оставлено около 30% прибыли.
-      expect(margin).toBeGreaterThan(0.15);
+      // В жизни частные софтверные компании тратят 91–101% дохода; в игре осторожной компании остаётся около 30% прибыли,
+      // а той, что тратит на рост (акции, реклама), — около 15% (с 9 декабря 2026, когда набор кода перестал удваивать работу).
+      expect(margin).toBeGreaterThan(0.1);
       // Компания поменьше платит службам меньшую долю дохода (первые $20 тыс. в месяц — без служб), поэтому верхняя граница шире.
       expect(margin).toBeLessThan(0.5);
       expect(reserve).toBeLessThan(36);
