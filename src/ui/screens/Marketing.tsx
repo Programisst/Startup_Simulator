@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { campaignsView, marketingView } from '../../core';
 import { content } from '../../content';
 import { GrowthPanel } from '../components/GrowthPanel';
+import { PaybackPanel } from '../components/PaybackPanel';
 import { dec, money, num } from '../format';
 import { useStore } from '../store';
 
@@ -26,6 +27,8 @@ export function Marketing() {
         <p className="muted">{t('marketing.channelsLead')}</p>
         <p>{t('marketing.total', { day: money(view.totalPerDay), month: money(view.totalPerMonth) })}</p>
       </section>
+
+      <PaybackPanel />
 
       <GrowthPanel />
 
