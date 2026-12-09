@@ -73,6 +73,8 @@ export function useFeedText(): (item: NewsItem) => string {
       }
       case 'office':
         return t('feed.items.office', { name: t(`office.tiers.${item.id}`) });
+      case 'price':
+        return t('feed.items.price', { value: num(item.value ?? 0) });
       case 'invest':
         return t('feed.items.invest', { value: money(item.value ?? 0) });
       case 'review': {

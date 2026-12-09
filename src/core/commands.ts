@@ -12,6 +12,7 @@ import { doDayAction, waitlistUsersAtLaunch } from './founderDay';
 import { answerFriend, giveFriendTask } from './cofounderChat';
 import { makePost, togglePlatform } from './social';
 import { applyEffects } from './events';
+import { keepOnPriceRaise } from './formulas';
 import { featuresOf } from './features';
 import { coffeeReady, energyOf, focusOf, founderWorkPerDay, taskForTyping, typedTodayOf } from './founder';
 import { nextOffice } from './office';
@@ -247,9 +248,16 @@ export function applyCommand(state: GameState, cmd: Command, content: GameConten
       return { ok: true, state: { ...state, adChannels: { ...state.adChannels, [cmd.channel]: cmd.perDay } } };
     }
 
-    case 'setPrice':
+    case 'setPrice': {
       if (!isMoney(cmd.price, 100_000)) return fail('invalidValue');
-      return { ok: true, state: { ...state, price: cmd.price } };
+      // Подписка подорожала — кто не готов платить новую цену, отменяет её сразу (остаётся на бесплатной части),
+      // а не платит ещё месяц.
+      if (state.businessModel !== 'subscription' || state.paying <= 0) return { ok: true, state: { ...state, price: cmd.price } };
+      const keep = keepOnPriceRaise(state.price, cmd.price, state.market.priceRef);
+      const lost = state.paying * (1 - keep);
+      const news = lost >= 0.5 ? [...(state.news ?? []), { day: state.day, kind: 'price' as const, value: Math.round(lost) }].slice(-40) : state.news;
+      return { ok: true, state: { ...state, price: cmd.price, paying: state.paying - lost, news } };
+    }
 
     case 'setCapacity':
       if (!content.config.capacityTiers.includes(cmd.capacity)) return fail('invalidValue');

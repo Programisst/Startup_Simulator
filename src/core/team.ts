@@ -143,10 +143,12 @@ export function stepTeam(s: GameState, content: GameContent): TeamState {
   for (const e of team.employees) {
     const target = motivationTarget(e, { ...s, teamSize: team.employees.length }, cfg);
     const motivation = clamp(e.motivation + (target - e.motivation) * cfg.motivationSpeed, 0, 100);
-    if (motivation < cfg.quitBelow) {
+    // Зарплату сильно урезали — как в жизни, человек уходит за пару недель, не дожидаясь, пока упадёт настроение.
+    const underpaid = cfg.underpaidQuitChance * clamp((cfg.underpaidBelow - e.salary / e.salaryAsk) / (cfg.underpaidBelow - cfg.refuseBelow), 0, 1);
+    if (motivation < cfg.quitBelow || underpaid > 0) {
       const roll = nextFloat(rng);
       rng = roll.next;
-      if (roll.value < cfg.quitDailyChance) {
+      if (roll.value < Math.max(motivation < cfg.quitBelow ? cfg.quitDailyChance : 0, underpaid)) {
         log = addLog(log, { day: s.day, kind: 'quit', employeeId: e.id, nameSeed: e.nameSeed, role: e.role });
         continue;
       }
@@ -326,7 +328,22 @@ export function talk(
 
 export function setSalary(s: GameState, employeeId: number, salary: number, content: GameContent): TeamChange {
   const team = teamOf(s, content);
-  if (!team.employees.some((e) => e.id === employeeId)) return { ok: false, error: 'noSuchEmployee' };
+  const employee = team.employees.find((e) => e.id === employeeId);
+  if (!employee) return { ok: false, error: 'noSuchEmployee' };
+  // Урезали больше чем вдвое против договорённого — как в жизни, человек не соглашается и уходит сразу.
+  // Компания платит пособие, как при увольнении: иначе урезка была бы дешёвым способом уволить.
+  const cfg = content.config.team;
+  if (salary < employee.salaryAsk * cfg.refuseBelow) {
+    return {
+      ok: true,
+      cashDelta: -employee.salaryAsk * cfg.severanceMonths,
+      team: {
+        ...team,
+        employees: team.employees.filter((e) => e.id !== employeeId),
+        log: addLog(team.log, { day: s.day, kind: 'quit', employeeId, nameSeed: employee.nameSeed, role: employee.role }),
+      },
+    };
+  }
   return { ok: true, cashDelta: 0, team: { ...team, employees: team.employees.map((e) => (e.id === employeeId ? { ...e, salary } : e)) } };
 }
 

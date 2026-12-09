@@ -259,6 +259,12 @@ export interface TeamConfig {
   /** Ниже этой мотивации сотрудник может уйти сам */
   quitBelow: number;
   quitDailyChance: number;
+  /** Зарплату урезали ниже этой доли от той, о которой договаривались, — человек ищет новую работу, не дожидаясь, пока остынет */
+  underpaidBelow: number;
+  /** Шанс уйти за день при урезке до refuseBelow; при урезке до underpaidBelow — ноль, между ними — по прямой */
+  underpaidQuitChance: number;
+  /** Урезали ниже этой доли — человек не соглашается и уходит сразу, пособие платится как при увольнении */
+  refuseBelow: number;
   /** Прибавка к выработке старательного */
   diligentBonus: number;
   /** Разговор один на один: прибавка к мотивации, цена в силах основателя и перерыв между разговорами */
@@ -786,7 +792,7 @@ export interface CampaignsState {
 /** Заметное событие дня для ленты: мир откликается на то, что делает игрок. */
 export interface NewsItem {
   day: number;
-  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay' | 'cofounder' | 'social';
+  kind: 'users' | 'paying' | 'featureDone' | 'overload' | 'monthProfit' | 'monthLoss' | 'review' | 'tired' | 'office' | 'invest' | 'chapter' | 'campaign' | 'release' | 'headhunt' | 'funding' | 'acquisition' | 'threat' | 'opsCut' | 'request' | 'founderDay' | 'cofounder' | 'social' | 'price';
   /** Число, о котором новость: пользователей, платящих, долларов; для звезды — число, по которому подбирается имя */
   value?: number;
   /** Для готовой функции — её id */

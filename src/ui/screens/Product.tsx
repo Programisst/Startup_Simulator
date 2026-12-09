@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { content } from '../../content';
 import { featuresOf, overload, type Task } from '../../core';
@@ -7,6 +8,34 @@ import { ReleasePanel } from '../components/ReleasePanel';
 import { RoadmapPanel } from '../components/RoadmapPanel';
 import { money, num } from '../format';
 import { useStore } from '../store';
+
+/**
+ * Поле цены: новая цена применяется по Enter или когда поле теряет фокус, а не на каждой цифре.
+ * Иначе стёртая и набранная заново цифра выглядела бы как подорожание — и подписчики уходили бы зря.
+ */
+function PriceInput({ price, onSet }: { price: number; onSet: (price: number) => void }) {
+  const [draft, setDraft] = useState(String(price));
+  const commit = () => {
+    const next = Number(draft);
+    if (draft.trim() === '' || !Number.isFinite(next) || next < 0) return setDraft(String(price));
+    if (next !== price) onSet(next);
+  };
+  return (
+    <input
+      type="number"
+      min={0}
+      step={1}
+      value={draft}
+      data-price-input
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') commit();
+      }}
+    />
+  );
+}
 
 export function Product() {
   const { t } = useTranslation();
@@ -145,13 +174,7 @@ export function Product() {
           <section className="panel">
             <h3>{t('product.price')}</h3>
             <p className="muted">{t('product.priceHint', { ref: money(game.market.priceRef) })}</p>
-            <input
-              type="number"
-              min={0}
-              step={1}
-              value={game.price}
-              onChange={(e) => dispatch({ type: 'setPrice', price: Number(e.target.value) })}
-            />
+            <PriceInput key={game.price} price={game.price} onSet={(price) => dispatch({ type: 'setPrice', price })} />
           </section>
         )}
       </div>

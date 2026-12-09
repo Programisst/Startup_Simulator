@@ -210,8 +210,9 @@ describe('мотивация', () => {
   });
 
   it('когда платить нечем, люди уходят сами', () => {
-    // Счёт в минусе и спешка: мотивация падает ниже порога, сотрудник уходит.
-    let s = withTeam({ ...newGame({ goal: 'sandbox' }), cash: -1 }, [employee({ trait: 'diligent', salary: 1 })]);
+    // Счёт в минусе, спешка и зарплата чуть ниже договорённой (не настолько, чтобы искать работу сразу):
+    // мотивация падает ниже порога, сотрудник уходит.
+    let s = withTeam({ ...newGame({ goal: 'sandbox' }), cash: -1 }, [employee({ trait: 'diligent', salary: 2550 })]);
     s = { ...run({ ...s, cash: 1 }, { type: 'setRush', rush: true }), cash: -1 };
     expect(teamView(s, content).members[0]!.mayQuit).toBe(true);
     let quitDay = -1;
