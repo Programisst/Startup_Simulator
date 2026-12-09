@@ -1,6 +1,8 @@
 // Набор кода самим игроком: каждое нажатие сразу двигает текущую задачу.
+// С 9 декабря 2026 набор — в основном способ «прожить» день быстрее: норма добавляет основателю typeWorkShare его дневной работы
+// (+5%), команде — ничего. Раньше норма удваивала работу всех, и «сложная» становилась лёгкой (docs/02-economy.md, раздел 45).
 import { describe, expect, it } from 'vitest';
-import { applyCommand, featuresOf, roomView, tick, type GameContent, type GameState } from '../src/core';
+import { applyCommand, featuresOf, founderWorkPerDay, roomView, tick, type GameContent, type GameState } from '../src/core';
 import { content } from '../src/content';
 import ui from '../src/content/ru/ui.json';
 import { deepFreeze, newGame, run } from './helpers';
@@ -10,8 +12,8 @@ const quiet: GameContent = { ...content, events: [], milestones: [] };
 const working = (): GameState => run(newGame(), { type: 'queueFeature', featureId: 'core' });
 const type = (s: GameState, chars: number): GameState => run(s, { type: 'typeCode', chars });
 const progress = (s: GameState): number => s.tasks[0]?.progress ?? 0;
-/** Сколько работы команда делает за день без набора. */
-const dayWork = (s: GameState): number => progress(tick(s, quiet)) - progress(s);
+/** Сколько добавляет полная дневная норма набора: долю дневной работы самого основателя. */
+const normWork = (s: GameState): number => founderWorkPerDay(s, content.config) * f.typeWorkShare;
 
 describe('набор кода двигает задачу', () => {
   it('сразу, не дожидаясь конца дня', () => {
@@ -22,18 +24,21 @@ describe('набор кода двигает задачу', () => {
     expect(roomView(typed, content).task!.progress).toBeGreaterThan(roomView(s, content).task!.progress);
   });
 
-  it('полная норма нажатий даёт работу целого дня', () => {
+  it('полная норма нажатий добавляет основателю небольшую долю его дневной работы, половина нормы — половину', () => {
     const s = working();
-    expect(progress(type(s, f.typeCharsPerDay)) - progress(s)).toBeCloseTo(dayWork(s), 6);
-    expect(progress(type(s, f.typeCharsPerDay / 2)) - progress(s)).toBeCloseTo(dayWork(s) / 2, 6);
+    expect(f.typeWorkShare).toBeLessThanOrEqual(0.1);
+    expect(progress(type(s, f.typeCharsPerDay)) - progress(s)).toBeCloseTo(normWork(s), 6);
+    expect(progress(type(s, f.typeCharsPerDay / 2)) - progress(s)).toBeCloseTo(normWork(s) / 2, 6);
   });
 
   it('за один игровой день больше предела не напечатать — даже на паузе', () => {
     const s = working();
     let typed = s;
     for (let i = 0; i < 50; i++) typed = type(typed, f.typeCharsPerDay);
-    expect(progress(typed) - progress(s)).toBeCloseTo(dayWork(s) * f.typeBonusCap, 6);
-    expect(roomView(typed, content).founder).toMatchObject({ typedBoost: f.typeBonusCap, typedCap: f.typeBonusCap });
+    expect(progress(typed) - progress(s)).toBeCloseTo(normWork(s) * f.typeBonusCap, 6);
+    const cap = f.typeBonusCap * f.typeWorkShare;
+    expect(roomView(typed, content).founder.typedBoost).toBeCloseTo(cap, 9);
+    expect(roomView(typed, content).founder.typedCap).toBeCloseTo(cap, 9);
   });
 
   it('на следующий день предел обнуляется', () => {
@@ -44,7 +49,7 @@ describe('набор кода двигает задачу', () => {
     expect(progress(type(s, f.typeCharsPerDay)) - before).toBeGreaterThan(0);
   });
 
-  it('кто печатает каждый день, заканчивает функцию примерно вдвое быстрее', () => {
+  it('кто печатает каждый день, заканчивает функцию чуть быстрее — на несколько процентов, а не вдвое', () => {
     const daysToFinish = (typing: boolean): number => {
       let s = working();
       let n = 0;
@@ -57,16 +62,16 @@ describe('набор кода двигает задачу', () => {
     };
     const plain = daysToFinish(false);
     const typed = daysToFinish(true);
-    expect(typed).toBeLessThanOrEqual(Math.ceil(plain / 2) + 1);
-    expect(typed).toBeGreaterThanOrEqual(Math.floor(plain / 2));
+    expect(typed).toBeLessThanOrEqual(plain);
+    expect(typed).toBeGreaterThanOrEqual(Math.floor(plain * 0.85));
   });
 
-  it('с командой набор весит больше: игрок ускоряет всех, а не только себя', () => {
+  it('команду набор не ускоряет: как в жизни, основатель пишет свой код, а не за всех', () => {
     const solo = working();
     let team: GameState = { ...solo, cash: 1e6 };
     const hired = run(team, { type: 'hire', candidateId: team.team!.candidates.find((c) => c.role === 'developer')!.id });
     team = hired;
-    expect(progress(type(team, 15)) - progress(team)).toBeGreaterThan(progress(type(solo, 15)) - progress(solo));
+    expect(progress(type(team, 15)) - progress(team)).toBeCloseTo(progress(type(solo, 15)) - progress(solo), 9);
   });
 
   it('функцию набором не закрыть: её завершает шаг дня, вместе с ошибками и долгом', () => {

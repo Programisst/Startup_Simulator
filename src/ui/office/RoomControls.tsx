@@ -6,9 +6,9 @@ import { money } from '../format';
 import { PixelIcon, type PixelIconName } from '../pixelIcons';
 import { DAY_MS, useStore, type Speed } from '../store';
 
-const SPEEDS: Speed[] = [0, 1, 2, 5];
+const SPEEDS: Speed[] = [0, 1, 6, 36];
 /** Пиксельные значки вместо надписей: пауза и одна, две, три стрелки. */
-const GLYPH: Record<Speed, PixelIconName> = { 0: 'pause', 1: 'play', 2: 'fast', 5: 'fastest' };
+const GLYPH: Record<Speed, PixelIconName> = { 0: 'pause', 1: 'play', 6: 'fast', 36: 'fastest' };
 
 export function RoomControls() {
   const { t } = useTranslation();

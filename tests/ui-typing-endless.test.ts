@@ -70,15 +70,17 @@ describe('редактор кода: печатать всегда есть гд
 });
 
 describe('вес нажатия не зависит от скорости игры', () => {
-  it('два нажатия в секунду дают полную дневную норму на любой скорости', () => {
+  it('за весь день при двух нажатиях в секунду набирается одно и то же на любой скорости — и не меньше нормы', () => {
     const norm = content.config.founder.typeCharsPerDay;
-    for (const speed of [1, 2, 5]) {
+    const atNormal = 2 * (DAY_MS / 1000) * typedWeight(1);
+    for (const speed of [1, 6, 36]) {
       const secondsPerDay = DAY_MS / speed / 1000;
       const typed = 2 * secondsPerDay * typedWeight(speed);
       expect(typed, `скорость ${speed}`).toBeGreaterThanOrEqual(norm);
-      // И не вдвое легче, чем на обычной скорости.
-      expect(typed, `скорость ${speed}`).toBeLessThanOrEqual(norm * 1.01);
+      expect(typed, `скорость ${speed}`).toBeCloseTo(atNormal, 6);
     }
+    // День в три минуты: норма набирается за первые секунды работы, дальше набор заканчивает день.
+    expect(norm / 2).toBeLessThanOrEqual(20);
   });
 
   it('на паузе нажатие весит как на обычной скорости', () => {

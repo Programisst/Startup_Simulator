@@ -44,8 +44,8 @@ describe('ход дня у кнопок времени', () => {
     expect(fill().style.animationPlayState).toBe('running');
     expect(fill().style.animationDuration).toBe(`${DAY_MS}ms`);
     expect(container.textContent).toContain('идёт');
-    act(() => useStore.setState({ speed: 5 }));
-    expect(fill().style.animationDuration).toBe(`${DAY_MS / 5}ms`);
+    act(() => useStore.setState({ speed: 36 }));
+    expect(fill().style.animationDuration).toBe(`${DAY_MS / 36}ms`);
     close();
   });
 

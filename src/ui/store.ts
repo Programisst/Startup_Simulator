@@ -7,9 +7,12 @@ import { normalizeAppearance, type AvatarAppearance, type PlayerGame } from './a
 import { markTutorialSeen, tutorialSeen } from './tutorial';
 
 export type ScreenId = 'office' | 'overview' | 'product' | 'team' | 'marketing' | 'finance' | 'feed' | 'mail' | 'goals' | 'settings' | 'bank';
-export type Speed = 0 | 1 | 2 | 5;
-/** Сколько настоящих миллисекунд длится игровой день на скорости ×1. */
-export const DAY_MS = 15000;
+export type Speed = 0 | 1 | 6 | 36;
+/**
+ * Сколько настоящих миллисекунд длится игровой день на скорости ×1: три минуты — успеть разобраться и пожить в сцене.
+ * ×6 — полминуты, ×36 — пять секунд (как прежняя самая быстрая). Набор кода сверх нормы заканчивает день раньше.
+ */
+export const DAY_MS = 180_000;
 
 interface Store {
   game: PlayerGame | null;

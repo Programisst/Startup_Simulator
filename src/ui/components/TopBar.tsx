@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { gameDate, money } from '../format';
 import { useStore, type Speed } from '../store';
 
-const SPEEDS: Speed[] = [0, 1, 2, 5];
+const SPEEDS: Speed[] = [0, 1, 6, 36];
 
 /** timeControls = false — без паузы, скоростей и сохранения: за компьютером они стоят в углу экрана, плашками квартиры. */
 export function TopBar({ timeControls = true }: { timeControls?: boolean }) {
