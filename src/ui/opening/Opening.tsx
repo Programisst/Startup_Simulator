@@ -6,6 +6,7 @@ import { aiAnalyzeIdea, aiFriend, aiSuggestIdeas } from '../../ai/client';
 import type { NewGameSetup } from '../../core';
 import { RoomGuard } from '../office/GameRoom';
 import { chatSetup, choose, fallbackOptions, IDEAS_SHOWN, offerIdeas, pendingLive, readyIdeas, reply, resolveIdea, settleLive, startChat, type IdeaOffer } from './chat';
+import type { AvatarAppearance } from '../avatar/model';
 import { Messenger } from './Messenger';
 
 const IsometricOffice = lazy(() => import('../isometric/IsometricOffice').then((m) => ({ default: m.IsometricOffice })));
@@ -15,7 +16,7 @@ const THINK_MS = 1600;
 /** Пауза после последней реплики друга, прежде чем герой встаёт из-за стола. */
 const LEAVE_MS = 2200;
 
-export function Opening({ onStart }: { onStart: (setup: NewGameSetup) => void }) {
+export function Opening({ onStart, appearance }: { onStart: (setup: NewGameSetup) => void; appearance?: AvatarAppearance }) {
   const { t, i18n } = useTranslation();
   const [chat, setChat] = useState(startChat);
   const [settled, setSettled] = useState(false);
@@ -118,7 +119,7 @@ export function Opening({ onStart }: { onStart: (setup: NewGameSetup) => void })
   return (
     <RoomGuard>
       <Suspense fallback={null}>
-        <IsometricOffice office="home" opening={{ app, title: t('opening.appTitle'), finished, onSlept }} />
+        <IsometricOffice office="home" appearance={appearance} opening={{ app, title: t('opening.appTitle'), finished, onSlept }} />
       </Suspense>
     </RoomGuard>
   );

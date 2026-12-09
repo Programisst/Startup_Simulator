@@ -1,0 +1,8 @@
+body { background: #e9e1d5; color: #3a3a50; }
+.avatar-quality { padding: 18px; font-family: var(--font-game); }
+.avatar-quality h1 { margin: 0 0 16px; font-size: 20px; font-weight: 500; }
+.avatar-quality > div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+.avatar-quality figure { margin: 0; overflow: hidden; background: #7b5a43; border: 3px solid; border-image: var(--px-frame) 1 / 3px / 0 stretch; }
+.avatar-quality figcaption { padding: 8px 12px; color: #fff0d6; font-size: 13px; }
+.avatar-quality canvas { display: block; width: 100%; height: 390px; }
+@media (max-width: 700px) { .avatar-quality > div { grid-template-columns: 1fr; } }

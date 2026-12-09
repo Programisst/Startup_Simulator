@@ -1,8 +1,9 @@
 // Связь ядра с экранами: хранит текущую партию и передаёт команды в ядро.
 import { create } from 'zustand';
-import { applyCommand, createGame, tick, type Command, type CommandError, type GameState, type NewGameSetup } from '../core';
+import { applyCommand, createGame, tick, type Command, type CommandError, type NewGameSetup } from '../core';
 import { content } from '../content';
 import { deleteSave, loadGame, saveGame } from '../save/storage';
+import { normalizeAppearance, type AvatarAppearance, type PlayerGame } from './avatar/model';
 import { markTutorialSeen, tutorialSeen } from './tutorial';
 
 export type ScreenId = 'office' | 'overview' | 'product' | 'team' | 'marketing' | 'finance' | 'feed' | 'mail' | 'goals' | 'settings' | 'bank';
@@ -11,7 +12,7 @@ export type Speed = 0 | 1 | 2 | 5;
 export const DAY_MS = 15000;
 
 interface Store {
-  game: GameState | null;
+  game: PlayerGame | null;
   /**
    * Сколько денег прибавилось или ушло за прошлый игровой день — со всеми делами, покупками и заработками,
    * а не только с расчётом дня. Считается по деньгам на начало и конец дня. null — дней ещё не было.
@@ -33,7 +34,7 @@ interface Store {
   setComputerOpen: (open: boolean) => void;
   endTutorial: () => void;
   restartTutorial: () => void;
-  start: (setup: NewGameSetup) => void;
+  start: (setup: NewGameSetup, appearance?: AvatarAppearance) => void;
   dispatch: (cmd: Command) => void;
   step: () => void;
   setSpeed: (speed: Speed) => void;
@@ -62,8 +63,9 @@ export const useStore = create<Store>((set, get) => ({
   },
   restartTutorial: () => set({ tutorial: true }),
 
-  start: (setup) => set(() => {
-    const game = createGame(setup, content);
+  start: (setup, appearance) => set(() => {
+    const created = createGame(setup, content);
+    const game: PlayerGame = appearance ? { ...created, appearance: normalizeAppearance(appearance) } : created;
     return { game, yesterday: null, dayStartCash: game.cash, speed: 0 as Speed, screen: 'office' as ScreenId, lastError: null, computerOpen: false, tutorial: !tutorialSeen(), financeSeen: false };
   }),
 

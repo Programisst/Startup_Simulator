@@ -3,7 +3,7 @@
 // Раздел: &tab=finance (по умолчанию), overview, team, marketing, product. Ширина окна программы: &w=560 (как в игре на маленьком экране), высота: &h=2000 (чтобы всё было видно без прокрутки).
 import { createRoot } from 'react-dom/client';
 import { content } from '../../src/content';
-import { acquisitionsView, applyCommand, createGame, tick, type Command, type GameState } from '../../src/core';
+import { acquisitionsView, applyCommand, createGame, featuresOf, tick, type Command, type GameState } from '../../src/core';
 import '../../src/ui/i18n';
 import { CompanyApp } from '../../src/ui/office/CompanyApp';
 import { useStore, type ScreenId } from '../../src/ui/store';
@@ -71,13 +71,39 @@ function big(): GameState {
 }
 
 const state = new URLSearchParams(location.search).get('s') ?? '1';
-const game = state === '2' ? growing() : state === '3' ? inTalks() : state === '4' ? big() : fresh();
+let game = state === '2' ? growing() : state === '3' ? inTalks() : state === '4' ? big() : fresh();
+// Дополнительные состояния для проверки поздних решений и недоступных действий.
+const scenario = new URLSearchParams(location.search).get('case');
+if (scenario) {
+  const base = big();
+  game = {
+    ...base,
+    day: 450,
+    cash: scenario === 'blocked' ? 100 : 10_000_000,
+    quality: 95,
+    polish: 500,
+    reputation: 80,
+    ops: { level: 1_000_000 },
+    doneFeatures: featuresOf(base, content).map(f => f.id),
+    recentDays: base.recentDays.map((d, i) => ({ ...d, revenue: (i >= 60 ? 500_000 : 1_000_000) / 30 })),
+  };
+  if (scenario === 'rival' || scenario === 'downturn' || scenario === 'blocked') {
+    game.threats = {
+      active: { kind: scenario === 'downturn' ? 'downturn' : 'rival', startDay: 440, untilDay: 530, response: null, success: null, paid: 0 },
+      endedDay: null, count: 1, last: null,
+    };
+  }
+  if (scenario === 'city') {
+    const cityGame = createGame({ seed: 42, companyName: 'Соседская кухня', productType: 'saas', audienceId: 'smallBusiness', businessModel: 'subscription', goal: 'sandbox', difficulty: 'normal', cityId: 'sanJose' }, content);
+    game.city = cityGame.city;
+  }
+}
 const tab = (new URLSearchParams(location.search).get('tab') ?? 'finance') as ScreenId;
 useStore.setState({ game, screen: tab, speed: 0, lastError: null });
 const width = Number(new URLSearchParams(location.search).get('w')) || 1180;
 
 createRoot(document.getElementById('root')!).render(
-  <div style={{ width, height: Number(new URLSearchParams(location.search).get("h")) || (width === 1180 ? 820 : Math.round(width * 0.55)), margin: '24px auto' }}>
+  <div style={{ width, containerType: 'inline-size', height: Number(new URLSearchParams(location.search).get("h")) || (width === 1180 ? 820 : Math.round(width * 0.55)), margin: '24px auto' }}>
     <CompanyApp />
   </div>,
 );

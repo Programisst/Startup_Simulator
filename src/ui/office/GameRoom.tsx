@@ -11,6 +11,7 @@ import { money, num } from '../format';
 import { usePersonName } from '../names';
 import { useStore, type ScreenId } from '../store';
 import type { TutorialStep } from '../tutorial';
+import { appearanceOf } from '../avatar/model';
 import { CompanyApp } from './CompanyApp';
 import { RoomControls } from './RoomControls';
 
@@ -227,7 +228,7 @@ export function GameRoom({ step }: { step: TutorialStep | null }) {
   return (
     <RoomGuard>
       <Suspense fallback={<p className="muted office-loading">{t('office.loading')}</p>}>
-        {scene === 'apartment' ? <Apartment link={link} /> : <IsometricOffice key={scene} office={scene} link={link} />}
+        {scene === 'apartment' ? <Apartment link={link} /> : <IsometricOffice key={scene} office={scene} link={link} appearance={appearanceOf(game)} />}
       </Suspense>
     </RoomGuard>
   );
