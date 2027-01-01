@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_APPEARANCE, type AvatarAppearance } from '../avatar/model';
 import { CityClock, cityLight } from '../city/light';
@@ -70,6 +71,7 @@ export function IsometricOffice({ link, office, opening, appearance = DEFAULT_AP
   const [resting, setResting] = useState(false);
   /** Меню дел у места: у двери или у окна */
   const [menu, setMenu] = useState<'door' | 'window' | null>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
   /** Основатель ушёл по делу: подпись на затемнении */
   const [away, setAway] = useState<string | null>(null);
   const awayTimer = useRef(0);
@@ -349,6 +351,19 @@ export function IsometricOffice({ link, office, opening, appearance = DEFAULT_AP
             const follow = painted ? 1 - Math.exp(-dt * 3) : 1;
             pan.x = Math.max(-spareX, Math.min(spareX, pan.x + (toX - pan.x) * follow));
             pan.y = Math.max(-spareY, Math.min(spareY, pan.y + (toY - pan.y) * follow));
+            // Меню следует за точкой в комнате, но сохраняет размер и остаётся в пределах экрана.
+            const panel = menuPanel.current;
+            if (panel) {
+              const spot = spots.find(item => item.id === panel.dataset.sceneMenu)!;
+              const cx = view.clientWidth / 2 + x + pan.x + (spot.point.x / art.width - .5) * box.offsetWidth * scale;
+              const cy = view.clientHeight / 2 + y + pan.y + (spot.point.y / art.height - .5) * box.offsetHeight * scale;
+              const wide = view.clientWidth > 740;
+              const left = wide ? cx + 64 : cx - panel.offsetWidth / 2;
+              const top = wide ? cy - 30 : cy + 18;
+              panel.style.left = Math.round(Math.max(10, Math.min(left, view.clientWidth - panel.offsetWidth - 10))) + 'px';
+              panel.style.top = Math.round(Math.max(10, Math.min(top, view.clientHeight - panel.offsetHeight - 14))) + 'px';
+              panel.style.visibility = 'visible';
+            }
             box.style.transform = `translate(${x + pan.x}px, ${y + pan.y}px) scale(${scale})`;
           }
         } else raster!.draw(poses, time, { worker: hero, pose: founder.pose });
@@ -372,7 +387,12 @@ export function IsometricOffice({ link, office, opening, appearance = DEFAULT_AP
       if (openRef.current || linkRef.current?.locked || restingRef.current) return;
       const el = e.target as HTMLElement | null;
       if (el?.matches('input,textarea,select,[contenteditable="true"]')) return;
+      if (menuPanel.current && e.key === 'Escape') {
+        setMenu(null);
+        return;
+      }
       if (home && DIRECTIONS[e.code]) {
+        if (menuPanel.current) setMenu(null);
         e.preventDefault();
         keys.current.add(e.code);
         return;
@@ -447,7 +467,6 @@ export function IsometricOffice({ link, office, opening, appearance = DEFAULT_AP
     boxes: t('room.prompt.boxes'),
     door: t('room.prompt.door'),
   };
-  const menuSpot = menu ? spots.find((spot) => spot.id === menu) : undefined;
   const menuItems = menu ? (link?.dayActions ?? []).filter((a) => a.place === menu) : [];
 
   return <div className={`lm-page ready iso-page${link ? ' embedded' : ''}`} data-scene={office} data-ready={ready} data-opening={!!opening}>
@@ -484,8 +503,8 @@ export function IsometricOffice({ link, office, opening, appearance = DEFAULT_AP
         </div>}
         <div ref={status} className="iso-thought" role="status">{bubble}</div>
         {float && <div key={float.key} className={`iso-float${float.minus ? ' minus' : ' plus'}`} data-day-float={float.text} style={{ left: status.current?.style.left, top: status.current?.style.top }}>{float.text}</div>}
-        {menuSpot && menuItems.length > 0 && (
-          <div className="iso-menu" data-scene-menu={menu} style={{ left: menuSpot.point.x / art.width * 100 + '%', top: menuSpot.point.y / art.height * 100 + '%' }}>
+        {menu && menuItems.length > 0 && createPortal(
+          <div ref={menuPanel} className="iso-menu" data-scene-menu={menu}>
             <b>{t(`room.dayAction.title.${menu}`)}</b>
             {menuItems.map((a) => (
               <button key={a.id} type="button" data-scene-action={a.id} disabled={a.blocked !== null || link?.locked} onClick={() => runDayAction(a.id, a.away)}>
@@ -494,7 +513,7 @@ export function IsometricOffice({ link, office, opening, appearance = DEFAULT_AP
               </button>
             ))}
             <button type="button" className="iso-menu-close" onClick={() => setMenu(null)}>{t('room.dayAction.close')}</button>
-          </div>
+          </div>, document.body
         )}
       </div>
     </div>

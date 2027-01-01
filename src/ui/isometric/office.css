@@ -43,22 +43,27 @@
 .iso-sleep small { color: #bdb3ac; font-size: 13px; }
 @keyframes iso-sleep-in { from { opacity: 0; } to { opacity: 1; } }
 
-/* Дела дня в сцене: меню у двери и у окна, всплывающая сумма за вчера. Простой вид — нужно оформление. */
+/* Дела дня поверх комнаты и телефона. Координаты задаёт камера после замера меню. */
 .iso-menu {
-  position: absolute;
-  z-index: 20;
-  /* Меню — под местом: у двери и окна наверху комнаты иначе обрезалось бы сверху. */
-  transform: translate(-50%, 18px);
+  position: fixed;
+  visibility: hidden;
+  z-index: 45;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 230px;
+  box-sizing: border-box;
+  width: min(230px, 100vw - 20px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   padding: 10px;
-  background: #f1e6cc;
-  border: 2px solid #3a3a50;
+  border: 3px solid;
+  border-image: var(--px-frame) 1 / 3px / 0 stretch;
+  background: #f4f1ec;
+  box-shadow: 0 6px 0 #26252f66;
   color: #3a3a50;
-  font: 13px/1.3 system-ui, sans-serif;
+  font: 13px/1.3 Rubik, system-ui, sans-serif;
 }
+.iso-menu button:not(.iso-menu-close):not(:disabled):hover { background: #f6c34a; color: #322c31; }
 .iso-menu b {
   font: 600 14px/1.2 Rubik, system-ui, sans-serif;
   margin-bottom: 2px;
@@ -144,8 +149,3 @@
   padding: 6px 12px; background: #26252fd9; color: #efe4cb; font-family: Rubik, system-ui, sans-serif;
 }
 .iso-page[data-scene=home] .iso-sleep:not([data-away]) { animation: iso-sleep-in .8s 5.6s ease both; }
-
-/* Меню дел у двери и окна: сбоку от героя, в общем стиле */
-.iso-page[data-scene=home] .iso-menu { border: 3px solid; border-image: var(--px-frame) 1 / 3px / 0 stretch; border-radius: 0; background: #f4f1ec; box-shadow: 0 6px 0 #26252f66; font-family: Rubik, system-ui, sans-serif; }
-.iso-page[data-scene=home] .iso-menu button:not(.iso-menu-close):not(:disabled):hover { background: #f6c34a; color: #322c31; }
-@media (min-width: 741px) { .iso-page[data-scene=home] .iso-menu { transform: translate(64px, -30px); } }
